@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}My Task History{% endblock %}
+{% block page_title %}My Task History{% endblock %}
+
+{% block content %}
+<style>
+    .date-group-header {
+        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+        padding: 10px 16px; margin-bottom: 8px; margin-top: 16px;
+        display: flex; align-items: center; justify-content: space-between;
+    }
+    .task-row {
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+        padding: 14px 16px; margin-bottom: 6px;
+        display: flex; align-items: flex-start; gap: 14px;
+    }
+    .task-row:hover { border-color: #cbd5e1; }
+    .status-pill {
+        padding: 2px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 600;
+        white-space: nowrap;
+    }
+    .hours-badge {
+        background: #eff6ff; color: #1d4ed8; border-radius: 6px;
+        padding: 3px 10px; font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+    }
+    .wt-pill {
+        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+        padding: 2px 8px; font-size: 0.7rem; color: #64748b;
+    }
+</style>
+
+<!-- Stats row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#dbeafe;color:#2563eb;"><i class="bi bi-clock"></i></div>
+            <div class="value">{{ stats.total_hours|default:"0" }}</div>
+            <div class="label">Total Hours</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#fef9c3;color:#ca8a04;"><i class="bi bi-list-task"></i></div>
+            <div class="value">{{ stats.total_tasks|default:"0" }}</div>
+            <div class="label">Total Tasks</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#dcfce7;color:#16a34a;"><i class="bi bi-check-circle"></i></div>
+            <div class="value text-success">{{ stats.completed|default:"0" }}</div>
+            <div class="label">Completed</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#f3e8ff;color:#9333ea;"><i class="bi bi-graph-up"></i></div>
+            <div class="value">{{ stats.avg_progress|floatformat:0|default:"0" }}%</div>
+            <div class="label">Avg Progress</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="stat-card mb-4">
+    <form method="get">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">From</label>
+                {{ form.date_from }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">To</label>
+                {{ form.date_to }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Project</label>
+                {{ form.project }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Status</label>
+                {{ form.status }}
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-filter me-1"></i>Filter
+                </button>
+                <a href="{% url 'timesheets:my_tasks' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-x"></i>
+                </a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Task history grouped by date -->
+{% if grouped %}
+    {% for day, day_data in grouped.items %}
+    {% with tasks=day_data.tasks day_total=day_data.day_total %}
+    <div class="date-group-header">
+        <div>
+            <span class="fw-bold" style="font-size:0.9rem;">{{ day|date:"l, F d Y" }}</span>
+            <span class="text-muted small ms-2">{{ tasks|length }} task{{ tasks|length|pluralize }}</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="hours-badge">
+                <i class="bi bi-clock me-1"></i>{{ day_total }}h
+            </span>
+            <a href="{% url 'timesheets:daily' date_str=day|date:'Y-m-d' %}"
+               class="btn btn-sm btn-outline-primary" style="padding:3px 10px;font-size:0.75rem;">
+                <i class="bi bi-plus me-1"></i>Add
+            </a>
+        </div>
+    </div>
+
+    {% for task in tasks %}
+    <div class="task-row">
+        <div style="width:4px;border-radius:4px;align-self:stretch;background:
+            {% if task.status == 'completed' %}#16a34a
+            {% elif task.status == 'in_progress' %}#2563eb
+            {% elif task.status == 'blocked' %}#dc2626
+            {% else %}#9ca3af{% endif %};flex-shrink:0;"></div>
+
+        <div class="flex-grow-1">
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                <span class="fw-semibold" style="font-size:0.88rem;">{{ task.project_name }}</span>
+                {% if task.task_id %}
+                <code style="font-size:0.72rem;background:#f1f5f9;padding:1px 5px;border-radius:3px;">{{ task.task_id }}</code>
+                {% endif %}
+                <span class="status-pill" style="background:
+                    {% if task.status == 'completed' %}#dcfce7;color:#166534
+                    {% elif task.status == 'in_progress' %}#dbeafe;color:#1e40af
+                    {% elif task.status == 'blocked' %}#fee2e2;color:#991b1b
+                    {% else %}#f1f5f9;color:#475569{% endif %};">
+                    {{ task.get_status_display }}
+                </span>
+                <span class="wt-pill"><i class="{{ task.work_type_icon }} me-1"></i>{{ task.get_work_type_display }}</span>
+            </div>
+            <p class="text-muted mb-1" style="font-size:0.8rem;">{{ task.task_details }}</p>
+            <div class="d-flex align-items-center gap-3">
+                <span class="hours-badge"><i class="bi bi-clock me-1"></i>{{ task.hours_spent }}h</span>
+                <div style="flex:1;max-width:120px;">
+                    <div style="height:4px;background:#e2e8f0;border-radius:2px;">
+                        <div style="height:4px;background:#2563eb;border-radius:2px;width:{{ task.progress_pct }}%;"></div>
+                    </div>
+                </div>
+                <span style="font-size:0.72rem;color:#64748b;">{{ task.progress_pct }}%</span>
+            </div>
+        </div>
+
+        <div class="d-flex flex-column gap-1">
+            <a href="{% url 'timesheets:edit' task.pk %}" class="btn btn-sm btn-outline-secondary" style="padding:3px 8px;font-size:0.72rem;">
+                <i class="bi bi-pencil"></i>
+            </a>
+            <form method="post" action="{% url 'timesheets:delete' task.pk %}"
+                  onsubmit="return confirm('Delete?')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:3px 8px;font-size:0.72rem;">
+                    <i class="bi bi-trash3"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+    {% endwith %}
+    {% endfor %}
+{% else %}
+<div class="stat-card text-center py-5">
+    <i class="bi bi-inbox text-muted" style="font-size:2.5rem;"></i>
+    <h6 class="mt-3 text-muted">No task entries found</h6>
+    <p class="text-muted small">Start logging your daily work from the calendar.</p>
+    <a href="{% url 'timesheets:calendar' %}" class="btn btn-primary btn-sm mt-2">
+        <i class="bi bi-calendar3 me-1"></i>Open Calendar
+    </a>
+</div>
+{% endif %}
+{% endblock %}

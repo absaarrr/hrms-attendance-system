@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% block title %}Employees{% endblock %}
+{% block page_title %}Employee Management{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="mb-0 fw-bold">All Employees</h5>
+        <p class="text-muted small mb-0">{{ employees|length }} employee(s) found</p>
+    </div>
+    <div class="d-flex gap-2">
+        {% if user.is_superuser or user.profile.role == 'admin' %}
+        <a href="{% url 'employees:employee_create' %}" class="btn btn-primary">
+            <i class="bi bi-person-plus me-1"></i>Add Employee
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Search & Filter -->
+<div class="stat-card mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Search</label>
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" class="form-control" placeholder="Name, ID, or email..." value="{{ search_q }}">
+            </div>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Department</label>
+            <select name="dept" class="form-select">
+                <option value="">All Departments</option>
+                {% for dept in departments %}
+                <option value="{{ dept.pk }}" {% if dept_filter == dept.pk|stringformat:"i" %}selected{% endif %}>
+                    {{ dept.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">Filter</button>
+            <a href="{% url 'employees:employee_list' %}" class="btn btn-outline-secondary">Clear</a>
+        </div>
+    </form>
+</div>
+
+<!-- Employee Grid -->
+<div class="row g-3">
+    {% for emp in employees %}
+    <div class="col-md-6 col-xl-4">
+        <div class="stat-card h-100">
+            <div class="d-flex align-items-start justify-content-between">
+                <div class="d-flex align-items-center gap-3">
+                    {% if emp.photo %}
+                    <img src="{{ emp.photo.url }}" class="rounded-circle" width="48" height="48" style="object-fit:cover;">
+                    {% else %}
+                    <div class="user-avatar" style="width:48px;height:48px;">
+                        {{ emp.first_name.0 }}{{ emp.last_name.0 }}
+                    </div>
+                    {% endif %}
+                    <div>
+                        <div class="fw-bold">{{ emp.get_full_name }}</div>
+                        <small class="text-muted">{{ emp.role|default:"Employee" }}</small>
+                        <div><code class="small">{{ emp.employee_id }}</code></div>
+                    </div>
+                </div>
+                {% if emp.is_active %}
+                <span class="badge bg-success-subtle text-success">Active</span>
+                {% else %}
+                <span class="badge bg-danger-subtle text-danger">Inactive</span>
+                {% endif %}
+            </div>
+
+            <hr class="my-2">
+            <div class="row g-1 small text-muted">
+                <div class="col-6">
+                    <i class="bi bi-building me-1"></i>{{ emp.department.name|default:"—" }}
+                </div>
+                <div class="col-6">
+                    <i class="bi bi-geo-alt me-1"></i>{{ emp.location|default:"—" }}
+                </div>
+                <div class="col-12">
+                    <i class="bi bi-envelope me-1"></i>{{ emp.employee_email }}
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-3">
+                <a href="{% url 'employees:employee_profile' emp.pk %}" class="btn btn-sm btn-outline-primary flex-fill">
+                    <i class="bi bi-eye me-1"></i>View
+                </a>
+                {% if user.is_superuser or user.profile.role == 'admin' %}
+                <a href="{% url 'employees:employee_edit' emp.pk %}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-pencil"></i>
+                </a>
+                <a href="{% url 'documents:upload' %}?employee={{ emp.pk }}" class="btn btn-sm btn-outline-secondary" title="Upload Document">
+                    <i class="bi bi-upload"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-people display-4 d-block mb-3"></i>
+            <h5>No employees found</h5>
+            {% if user.is_superuser or user.profile.role == 'admin' %}
+            <a href="{% url 'employees:employee_create' %}" class="btn btn-primary mt-2">Add First Employee</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

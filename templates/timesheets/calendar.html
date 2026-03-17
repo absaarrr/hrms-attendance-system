@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Timesheet Calendar{% endblock %}
+{% block page_title %}Timesheet Calendar{% endblock %}
+
+{% block content %}
+<style>
+    .ts-cal-day {
+        min-height: 80px;
+        border: 1px solid #e2e8f0;
+        padding: 6px;
+        cursor: pointer;
+        transition: all 0.15s;
+        position: relative;
+        background: #fff;
+    }
+    .ts-cal-day:hover { background: #eff6ff; border-color: #2563eb; }
+    .ts-cal-day.today { background: #eff6ff; border-color: #2563eb; border-width: 2px; }
+    .ts-cal-day.other-month { background: #f8fafc; opacity: 0.45; cursor: default; }
+    .ts-cal-day.has-tasks { background: #f0fdf4; }
+    .ts-cal-day.future { background: #fafafa; cursor: not-allowed; opacity: 0.6; }
+    .day-num { font-weight: 700; font-size: 0.82rem; color: #475569; }
+    .ts-cal-day.today .day-num { color: #2563eb; }
+    .ts-badge {
+        position: absolute; bottom: 5px; left: 5px; right: 5px;
+        background: #2563eb; color: #fff;
+        border-radius: 4px; padding: 2px 5px;
+        font-size: 0.62rem; font-weight: 600;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ts-badge.good { background: #16a34a; }
+    .att-dot {
+        display: inline-block; width: 7px; height: 7px;
+        border-radius: 50%; margin-right: 2px;
+    }
+    .add-hint {
+        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        color: #cbd5e1; font-size: 1.2rem; opacity: 0;
+        transition: opacity 0.15s;
+    }
+    .ts-cal-day:hover .add-hint { opacity: 1; }
+
+    /* Summary cards */
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    @media(max-width:768px){ .kpi-row { grid-template-columns: repeat(2,1fr); } }
+    .kpi { background: #fff; border-radius: 12px; padding: 18px; border: 1px solid #e2e8f0;
+           text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .kpi .val { font-size: 1.8rem; font-weight: 700; color: #1e293b; }
+    .kpi .lbl { font-size: 0.78rem; color: #64748b; margin-top: 2px; }
+</style>
+
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="fw-bold mb-0">Timesheet Calendar</h5>
+        <p class="text-muted small mb-0">Click any past date to log or view your daily tasks</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'timesheets:my_tasks' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-list-task me-1"></i>My Tasks
+        </a>
+        <a href="{% url 'timesheets:daily' date_str=today|date:'Y-m-d' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-circle me-1"></i>Log Today
+        </a>
+    </div>
+</div>
+
+<!-- Monthly KPIs -->
+<div class="kpi-row">
+    <div class="kpi">
+        <div class="val text-primary">{{ month_summary.total_hours|default:"0" }}</div>
+        <div class="lbl"><i class="bi bi-clock me-1"></i>Hours This Month</div>
+    </div>
+    <div class="kpi">
+        <div class="val">{{ month_summary.total_tasks|default:"0" }}</div>
+        <div class="lbl"><i class="bi bi-list-task me-1"></i>Tasks Logged</div>
+    </div>
+    <div class="kpi">
+        <div class="val text-success">{{ month_summary.completed|default:"0" }}</div>
+        <div class="lbl"><i class="bi bi-check-circle me-1"></i>Completed</div>
+    </div>
+    <div class="kpi">
+        <div class="val text-muted">
+            {% if month_summary.total_tasks %}
+                {{ month_summary.completed|default:0 }}
+                /
+                {{ month_summary.total_tasks }}
+            {% else %}—{% endif %}
+        </div>
+        <div class="lbl"><i class="bi bi-bar-chart me-1"></i>Done Rate</div>
+    </div>
+</div>
+
+<!-- Month navigation -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <a href="?year={{ prev_year }}&month={{ prev_month }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-chevron-left"></i>
+    </a>
+    <h6 class="fw-bold mb-0">{{ month_name }} {{ year }}</h6>
+    <a href="?year={{ next_year }}&month={{ next_month }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-chevron-right"></i>
+    </a>
+</div>
+
+<!-- Legend -->
+<div class="d-flex flex-wrap gap-3 mb-3 small">
+    <span><span class="att-dot" style="background:#16a34a;"></span>Present</span>
+    <span><span class="att-dot" style="background:#dc2626;"></span>Absent</span>
+    <span><span class="att-dot" style="background:#2563eb;"></span>Pending</span>
+    <span><span style="display:inline-block;width:14px;height:8px;background:#16a34a;border-radius:2px;margin-right:4px;"></span>Tasks logged</span>
+    <span><span style="display:inline-block;width:14px;height:8px;background:#2563eb;border-radius:2px;margin-right:4px;"></span>Partial</span>
+</div>
+
+<!-- Calendar Grid -->
+<div class="stat-card p-0 overflow-hidden">
+    <!-- Day headers -->
+    <div class="row g-0">
+        {% for d in "Mon,Tue,Wed,Thu,Fri,Sat,Sun"|split:"," %}
+        <div class="col" style="text-align:center;padding:10px;background:#f8fafc;font-weight:600;font-size:0.78rem;color:#64748b;border-bottom:1px solid #e2e8f0;">
+            {{ d }}
+        </div>
+        {% endfor %}
+    </div>
+
+    {% for week in weeks %}
+    <div class="row g-0">
+        {% for d in week %}
+        <div class="col ts-cal-day
+            {% if not d.in_month %}other-month
+            {% elif d.is_future %}future
+            {% elif d.ts_count > 0 %}has-tasks
+            {% endif %}
+            {% if d.is_today %}today{% endif %}"
+            {% if d.in_month and not d.is_future %}
+            onclick="window.location='{% url 'timesheets:daily' date_str='0000-00-00' %}'.replace('0000-00-00', '{{ d.date|date:'Y-m-d' }}')"
+            {% endif %}>
+
+            <div class="day-num">{{ d.date.day }}</div>
+
+            <!-- Attendance dot -->
+            {% if d.attendance and d.in_month %}
+            <span class="att-dot mt-1" style="background:
+                {% if d.attendance.status in 'present,approved' %}#16a34a
+                {% elif d.attendance.status == 'absent' %}#dc2626
+                {% elif d.attendance.status == 'leave' %}#ca8a04
+                {% elif d.attendance.status == 'pending' %}#2563eb
+                {% else %}#9ca3af{% endif %};">
+            </span>
+            {% endif %}
+
+            <!-- Timesheet badge -->
+            {% if d.ts_count > 0 and d.in_month %}
+            <div class="ts-badge {% if d.ts_hours >= 7 %}good{% endif %}">
+                <i class="bi bi-clock"></i> {{ d.ts_hours }}h &middot; {{ d.ts_count }}t
+            </div>
+            {% elif d.in_month and not d.is_future %}
+            <i class="bi bi-plus add-hint"></i>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endfor %}
+</div>
+
+<div class="d-flex gap-2 mt-3">
+    <a href="{% url 'attendance:calendar' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-calendar3 me-1"></i>Attendance Calendar
+    </a>
+    <a href="{% url 'timesheets:report' %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-bar-chart-line me-1"></i>Reports
+    </a>
+</div>
+{% endblock %}

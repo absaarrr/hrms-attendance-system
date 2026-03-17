@@ -1,0 +1,14 @@
+{% if priority %}
+{% with name=priority.name level=priority.level %}
+<span class="badge rounded-pill px-2
+    {% if level == 4 %}bg-danger
+    {% elif level == 3 %}bg-warning text-dark
+    {% elif level == 2 %}bg-primary
+    {% else %}bg-secondary{% endif %}">
+    {% if level == 4 %}<i class="bi bi-exclamation-triangle-fill me-1"></i>{% endif %}
+    {{ name }}
+</span>
+{% endwith %}
+{% else %}
+<span class="text-muted">—</span>
+{% endif %}

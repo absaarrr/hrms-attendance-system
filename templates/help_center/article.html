@@ -1,0 +1,272 @@
+{% extends 'base.html' %}
+{% block title %}{{ article.title }} — Help Center{% endblock %}
+{% block page_title %}Help Center{% endblock %}
+
+{% block content %}
+<style>
+    .hc-layout  { display: flex; gap: 24px; align-items: flex-start; }
+    .hc-sidebar { width: 230px; flex-shrink: 0; position: sticky; top: 80px; }
+    .hc-main    { flex: 1; min-width: 0; }
+
+    /* Category nav (same as category.html) */
+    .cat-nav { background: #fff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; }
+    .cat-nav-header { padding: 14px 16px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+                      letter-spacing: 0.8px; color: #64748b; border-bottom: 1px solid #f1f5f9; background: #f8fafc; }
+    .cat-nav-link {
+        display: flex; align-items: center; gap: 10px;
+        padding: 10px 16px; font-size: 0.83rem; color: #475569;
+        text-decoration: none; border-bottom: 1px solid #f8fafc;
+        transition: all 0.15s;
+    }
+    .cat-nav-link:hover  { background: #f8fafc; color: #1e293b; }
+    .cat-nav-link.active { background: #eff6ff; color: #2563eb; font-weight: 600; }
+    .cat-nav-link .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .cat-nav-link .count  { margin-left: auto; font-size: 0.7rem; color: #94a3b8; }
+
+    /* Article card */
+    .article-card {
+        background: #fff; border-radius: 14px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        overflow: hidden;
+    }
+    .article-header {
+        padding: 28px 32px 20px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .article-header .cat-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 0.75rem; font-weight: 600; padding: 4px 10px;
+        border-radius: 20px; margin-bottom: 12px;
+        text-decoration: none;
+    }
+    .article-header h3 { font-weight: 700; font-size: 1.35rem; color: #1e293b; margin: 0 0 10px; }
+    .article-header .short-ans {
+        font-size: 0.92rem; color: #475569; margin: 0 0 16px;
+        padding: 14px 16px; background: #f8fafc; border-radius: 8px;
+        border-left: 3px solid #2563eb;
+    }
+    .article-meta { display: flex; gap: 16px; font-size: 0.78rem; color: #94a3b8; flex-wrap: wrap; }
+    .article-meta i { margin-right: 4px; }
+
+    /* Role badges */
+    .role-matrix {
+        display: flex; gap: 8px; flex-wrap: wrap;
+        padding: 16px 32px; background: #f8fafc;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .role-badge {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-size: 0.75rem; font-weight: 600; padding: 5px 12px;
+        border-radius: 20px;
+    }
+    .role-yes { background: #dcfce7; color: #166534; }
+    .role-no  { background: #f1f5f9; color: #94a3b8; }
+
+    /* Content */
+    .article-body { padding: 28px 32px; }
+    .article-body h5 { font-weight: 700; color: #1e293b; margin-top: 24px; margin-bottom: 10px; font-size: 1rem; }
+    .article-body h5:first-child { margin-top: 0; }
+    .article-body p  { font-size: 0.88rem; color: #374151; line-height: 1.75; }
+    .article-body ul, .article-body ol { font-size: 0.88rem; color: #374151; line-height: 1.75; padding-left: 20px; }
+    .article-body li { margin-bottom: 4px; }
+    .article-body code {
+        background: #f1f5f9; padding: 2px 6px; border-radius: 4px;
+        font-size: 0.82rem; color: #1e293b; font-family: 'Courier New', monospace;
+    }
+    .article-body pre {
+        background: #1e293b; color: #e2e8f0; padding: 16px; border-radius: 8px;
+        font-size: 0.82rem; overflow-x: auto; margin: 12px 0;
+    }
+    .article-body pre code { background: transparent; color: inherit; padding: 0; }
+    .article-body table { font-size: 0.83rem; }
+    .article-body .alert { font-size: 0.85rem; border-radius: 8px; }
+    .article-body strong { color: #1e293b; }
+
+    /* Feedback */
+    .feedback-bar {
+        padding: 20px 32px; border-top: 1px solid #f1f5f9;
+        display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .feedback-bar .fb-label { font-size: 0.85rem; font-weight: 600; color: #475569; }
+    .fb-btn {
+        border: 1px solid #e2e8f0; background: #fff; border-radius: 20px;
+        padding: 6px 16px; font-size: 0.82rem; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px;
+        transition: all 0.15s;
+    }
+    .fb-btn:hover   { border-color: #2563eb; color: #2563eb; }
+    .fb-btn.active-yes  { background: #dcfce7; border-color: #16a34a; color: #166534; }
+    .fb-btn.active-no   { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+    .fb-counts { font-size: 0.78rem; color: #94a3b8; margin-left: 6px; }
+
+    /* Related articles */
+    .related-art {
+        padding: 10px 14px; border-radius: 8px;
+        text-decoration: none; color: #475569; font-size: 0.83rem;
+        display: flex; align-items: center; gap: 8px;
+        border: 1px solid transparent; transition: all 0.15s;
+    }
+    .related-art:hover { background: #f8fafc; border-color: #e2e8f0; color: #1e293b; }
+</style>
+
+<!-- Breadcrumb -->
+<div class="mb-3">
+    <a href="{% url 'help_center:index' %}" class="text-muted text-decoration-none small">
+        <i class="bi bi-house me-1"></i>Help Center
+    </a>
+    <i class="bi bi-chevron-right mx-1 text-muted" style="font-size:0.7rem;"></i>
+    <a href="{% url 'help_center:category' article.category.slug %}"
+       class="text-decoration-none small" style="color:{{ article.category.color }};">
+        {{ article.category.name }}
+    </a>
+    <i class="bi bi-chevron-right mx-1 text-muted" style="font-size:0.7rem;"></i>
+    <span class="small text-muted">{{ article.title|truncatechars:50 }}</span>
+</div>
+
+<div class="hc-layout">
+
+    <!-- Left Category Nav -->
+    <div class="hc-sidebar d-none d-lg-block">
+        <div class="cat-nav mb-3">
+            <div class="cat-nav-header">All Categories</div>
+            {% for cat in all_categories %}
+            <a href="{% url 'help_center:category' cat.slug %}"
+               class="cat-nav-link {% if cat.slug == article.category.slug %}active{% endif %}">
+                <span class="cat-dot" style="background:{{ cat.color }};"></span>
+                <span>{{ cat.name }}</span>
+                <span class="count">{{ cat.article_count }}</span>
+            </a>
+            {% endfor %}
+        </div>
+
+        {% if related %}
+        <div class="cat-nav">
+            <div class="cat-nav-header">Related Articles</div>
+            <div class="p-2">
+                {% for rel in related %}
+                <a href="{% url 'help_center:article' rel.slug %}" class="related-art">
+                    <i class="bi bi-file-text" style="color:{{ article.category.color }};flex-shrink:0;"></i>
+                    {{ rel.title|truncatechars:50 }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Article -->
+    <div class="hc-main">
+        <div class="article-card">
+
+            <!-- Header -->
+            <div class="article-header">
+                <a href="{% url 'help_center:category' article.category.slug %}"
+                   class="cat-badge"
+                   style="background:{{ article.category.color }}18; color:{{ article.category.color }};">
+                    <i class="{{ article.category.icon }}"></i>{{ article.category.name }}
+                </a>
+                {% if article.is_featured %}
+                <span class="badge bg-warning-subtle text-warning ms-1" style="font-size:0.7rem;">
+                    <i class="bi bi-star-fill me-1"></i>Popular
+                </span>
+                {% endif %}
+                <h3>{{ article.title }}</h3>
+                <div class="short-ans">{{ article.short_answer }}</div>
+                <div class="article-meta">
+                    <span><i class="bi bi-eye"></i>{{ article.view_count }} views</span>
+                    <span><i class="bi bi-calendar3"></i>Updated {{ article.updated_at|date:"M d, Y" }}</span>
+                </div>
+            </div>
+
+            <!-- Role Matrix -->
+            <div class="role-matrix">
+                <span class="fb-label me-2" style="font-size:0.78rem;">Who can do this?</span>
+                <span class="role-badge {% if article.role_admin %}role-yes{% else %}role-no{% endif %}">
+                    {% if article.role_admin %}<i class="bi bi-check-circle-fill"></i>{% else %}<i class="bi bi-dash-circle"></i>{% endif %}
+                    Admin
+                </span>
+                <span class="role-badge {% if article.role_hr %}role-yes{% else %}role-no{% endif %}">
+                    {% if article.role_hr %}<i class="bi bi-check-circle-fill"></i>{% else %}<i class="bi bi-dash-circle"></i>{% endif %}
+                    HR Manager
+                </span>
+                <span class="role-badge {% if article.role_supervisor %}role-yes{% else %}role-no{% endif %}">
+                    {% if article.role_supervisor %}<i class="bi bi-check-circle-fill"></i>{% else %}<i class="bi bi-dash-circle"></i>{% endif %}
+                    Supervisor
+                </span>
+                <span class="role-badge {% if article.role_employee %}role-yes{% else %}role-no{% endif %}">
+                    {% if article.role_employee %}<i class="bi bi-check-circle-fill"></i>{% else %}<i class="bi bi-dash-circle"></i>{% endif %}
+                    Employee
+                </span>
+            </div>
+
+            <!-- Article Content -->
+            <div class="article-body">
+                {{ article.content|safe }}
+            </div>
+
+            <!-- Feedback Bar -->
+            <div class="feedback-bar">
+                <span class="fb-label">Was this helpful?</span>
+                <button class="fb-btn {% if user_feedback == 'helpful' %}active-yes{% endif %}"
+                        id="btn-helpful" onclick="submitFeedback(true)">
+                    <i class="bi bi-hand-thumbs-up"></i> Yes
+                    <span class="fb-counts" id="helpful-count">({{ helpful_count }})</span>
+                </button>
+                <button class="fb-btn {% if user_feedback == 'not_helpful' %}active-no{% endif %}"
+                        id="btn-not-helpful" onclick="submitFeedback(false)">
+                    <i class="bi bi-hand-thumbs-down"></i> No
+                    <span class="fb-counts" id="not-helpful-count">({{ not_helpful_count }})</span>
+                </button>
+                <span id="feedback-thanks" style="display:none; font-size:0.8rem; color:#16a34a;">
+                    <i class="bi bi-check-circle me-1"></i>Thanks for your feedback!
+                </span>
+            </div>
+        </div>
+
+        <!-- Mobile: Related Articles -->
+        {% if related %}
+        <div class="stat-card mt-3 d-lg-none">
+            <div class="fw-semibold small text-muted mb-2">RELATED ARTICLES</div>
+            {% for rel in related %}
+            <a href="{% url 'help_center:article' rel.slug %}" class="related-art">
+                <i class="bi bi-file-text" style="color:{{ article.category.color }};flex-shrink:0;"></i>
+                {{ rel.title|truncatechars:60 }}
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Back link -->
+        <div class="mt-3">
+            <a href="{% url 'help_center:category' article.category.slug %}"
+               class="text-muted text-decoration-none small">
+                <i class="bi bi-arrow-left me-1"></i>Back to {{ article.category.name }}
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+function submitFeedback(helpful) {
+    fetch("{% url 'help_center:feedback' article.slug %}", {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify({helpful: helpful})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('helpful-count').textContent = '(' + data.helpful_count + ')';
+            document.getElementById('not-helpful-count').textContent = '(' + data.not_helpful_count + ')';
+            document.getElementById('btn-helpful').classList.toggle('active-yes', helpful);
+            document.getElementById('btn-not-helpful').classList.toggle('active-no', !helpful);
+            document.getElementById('feedback-thanks').style.display = 'inline-flex';
+        }
+    });
+}
+</script>
+{% endblock %}

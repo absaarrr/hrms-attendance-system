@@ -1,0 +1,247 @@
+{% extends 'base.html' %}
+{% block title %}AI Action Logs{% endblock %}
+{% block page_title %}AI Audit Log{% endblock %}
+
+{% block content %}
+<style>
+    .revert-btn { transition: all 0.2s; }
+    .revert-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .state-pre {
+        font-size: 0.72rem; font-family: monospace;
+        background: #f8fafc; border: 1px solid #e2e8f0;
+        border-radius: 4px; padding: 4px 8px;
+        max-height: 60px; overflow-y: auto;
+        white-space: pre-wrap; word-break: break-all;
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge bg-danger">Admin Only</span>
+        </div>
+        <p class="text-muted small mb-0">All AI actions are logged here. You can revert create/update/delete actions.</p>
+    </div>
+    <a href="{% url 'ai_assistant:chat' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-robot me-1"></i>Open AI Assistant
+    </a>
+</div>
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#dbeafe;color:#2563eb;"><i class="bi bi-list-check"></i></div>
+            <div class="value">{{ total }}</div>
+            <div class="label">Total Actions</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#dcfce7;color:#16a34a;"><i class="bi bi-plus-circle"></i></div>
+            <div class="value text-success">{{ action_counts.create }}</div>
+            <div class="label">Creates</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#fef9c3;color:#ca8a04;"><i class="bi bi-pencil"></i></div>
+            <div class="value text-warning">{{ action_counts.update }}</div>
+            <div class="label">Updates</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#fee2e2;color:#dc2626;"><i class="bi bi-arrow-counterclockwise"></i></div>
+            <div class="value text-danger">{{ reverted_count }}</div>
+            <div class="label">Reverted</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="stat-card mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Action Type</label>
+            <select name="action" class="form-select form-select-sm">
+                <option value="">All Types</option>
+                <option value="create" {% if action_filter == 'create' %}selected{% endif %}>Create</option>
+                <option value="update" {% if action_filter == 'update' %}selected{% endif %}>Update</option>
+                <option value="delete" {% if action_filter == 'delete' %}selected{% endif %}>Delete</option>
+                <option value="report" {% if action_filter == 'report' %}selected{% endif %}>Report</option>
+                <option value="query" {% if action_filter == 'query' %}selected{% endif %}>Query</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Model</label>
+            <input type="text" name="model" value="{{ model_filter }}" class="form-control form-control-sm" placeholder="e.g. Employee, Task">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Status</label>
+            <select name="reverted" class="form-select form-select-sm">
+                <option value="">All</option>
+                <option value="0" {% if reverted_filter == '0' %}selected{% endif %}>Not Reverted</option>
+                <option value="1" {% if reverted_filter == '1' %}selected{% endif %}>Reverted</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+        </div>
+        <div class="col-md-1">
+            <a href="{% url 'ai_audit:logs' %}" class="btn btn-outline-secondary btn-sm w-100">Clear</a>
+        </div>
+    </form>
+</div>
+
+<!-- Logs table -->
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle" style="font-size:0.82rem;">
+            <thead class="table-dark">
+                <tr>
+                    <th>#</th>
+                    <th>Action</th>
+                    <th>Model</th>
+                    <th>Object</th>
+                    <th>Previous State</th>
+                    <th>New State</th>
+                    <th>Triggered By</th>
+                    <th>Time</th>
+                    <th>Status</th>
+                    <th>Revert</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr id="row-{{ log.pk }}" {% if log.reverted %}style="opacity:0.6;"{% endif %}>
+                    <td class="text-muted">{{ log.pk }}</td>
+                    <td>
+                        <span class="badge rounded-pill
+                            {% if log.action_type == 'create' %}bg-success
+                            {% elif log.action_type == 'update' %}bg-warning text-dark
+                            {% elif log.action_type == 'delete' %}bg-danger
+                            {% elif log.action_type == 'report' %}bg-primary
+                            {% else %}bg-secondary{% endif %}">
+                            {{ log.action_type|title }}
+                        </span>
+                    </td>
+                    <td class="fw-semibold">{{ log.model_name }}</td>
+                    <td>
+                        <div>{{ log.object_repr|truncatechars:40 }}</div>
+                        {% if log.object_id %}<small class="text-muted">#{{ log.object_id }}</small>{% endif %}
+                    </td>
+                    <td style="max-width:140px;">
+                        {% if log.previous_state %}
+                        <div class="state-pre">{{ log.previous_state }}</div>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td style="max-width:140px;">
+                        {% if log.new_state %}
+                        <div class="state-pre">{{ log.new_state }}</div>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        <div>{{ log.executed_by }}</div>
+                        {% if log.user %}
+                        <small class="text-muted">via {{ log.user.get_full_name|default:log.user.username }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div>{{ log.timestamp|date:"d M Y" }}</div>
+                        <small class="text-muted">{{ log.timestamp|date:"H:i:s" }}</small>
+                    </td>
+                    <td id="status-{{ log.pk }}">
+                        {% if log.reverted %}
+                        <span class="badge bg-secondary">Reverted</span>
+                        {% if log.revert_note %}
+                        <div class="text-muted" style="font-size:0.68rem;">{{ log.revert_note|truncatechars:40 }}</div>
+                        {% endif %}
+                        {% else %}
+                        <span class="badge bg-success-subtle text-success">Active</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if not log.reverted and log.action_type in 'create,update,delete' %}
+                        <button
+                            class="btn btn-sm btn-outline-danger py-0 px-2 revert-btn"
+                            id="revert-btn-{{ log.pk }}"
+                            onclick="revertAction({{ log.pk }})"
+                            title="Revert this action">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Revert
+                        </button>
+                        {% elif log.action_type in 'query,report' %}
+                        <span class="text-muted small">N/A</span>
+                        {% else %}
+                        <span class="text-muted small">Done</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="text-center text-muted py-5">
+                        <i class="bi bi-shield-check display-6 d-block mb-2 opacity-25"></i>
+                        No AI actions logged yet.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function revertAction(logId) {
+    if (!confirm(`Are you sure you want to revert AI Action #${logId}? This will undo the AI's change.`)) return;
+
+    const btn = document.getElementById(`revert-btn-${logId}`);
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Reverting...';
+
+    fetch(`/ai-actions/revert/${logId}/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+    })
+    .then(r => r.json())
+    .then(data => {
+        const statusEl = document.getElementById(`status-${logId}`);
+        const row = document.getElementById(`row-${logId}`);
+        if (data.success) {
+            statusEl.innerHTML = '<span class="badge bg-secondary">Reverted</span>';
+            btn.remove();
+            row.style.opacity = '0.6';
+            showToast(data.message, 'success');
+        } else {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-arrow-counterclockwise me-1"></i>Revert';
+            showToast(data.message, 'danger');
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-arrow-counterclockwise me-1"></i>Revert';
+        showToast('Revert request failed. Please try again.', 'danger');
+    });
+}
+
+function showToast(message, type) {
+    const container = document.getElementById('toast-container') || (() => {
+        const c = document.createElement('div');
+        c.id = 'toast-container';
+        c.style.cssText = 'position:fixed;top:80px;right:20px;z-index:9999;';
+        document.body.appendChild(c);
+        return c;
+    })();
+
+    const toast = document.createElement('div');
+    toast.className = `alert alert-${type} alert-dismissible shadow-sm py-2 px-3`;
+    toast.style.cssText = 'min-width:280px;font-size:0.85rem;';
+    toast.innerHTML = `${message}<button type="button" class="btn-close btn-sm" onclick="this.closest('.alert').remove()"></button>`;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+</script>
+{% endblock %}

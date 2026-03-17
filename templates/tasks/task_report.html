@@ -1,0 +1,226 @@
+{% extends 'base.html' %}
+{% block title %}Task Report{% endblock %}
+{% block page_title %}Task Analytics & Report{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="fw-bold mb-0">Task Report</h5>
+        <p class="text-muted small mb-0">Analytics &amp; overview for {{ today|date:"F Y" }}</p>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#dbeafe;color:#2563eb;"><i class="bi bi-ticket-perforated"></i></div>
+            <div class="value">{{ total }}</div>
+            <div class="label">Total</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#fef9c3;color:#ca8a04;"><i class="bi bi-hourglass-split"></i></div>
+            <div class="value text-warning">{{ open_tasks }}</div>
+            <div class="label">Open</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#dcfce7;color:#16a34a;"><i class="bi bi-check2-circle"></i></div>
+            <div class="value text-success">{{ closed_tasks }}</div>
+            <div class="label">Closed</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#f0fdf4;color:#16a34a;"><i class="bi bi-calendar-plus"></i></div>
+            <div class="value">{{ today_tasks }}</div>
+            <div class="label">Today</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#fee2e2;color:#dc2626;"><i class="bi bi-exclamation-triangle"></i></div>
+            <div class="value text-danger">{{ overdue_tasks }}</div>
+            <div class="label">Overdue</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card text-center">
+            <div class="icon mx-auto mb-2" style="background:#f3e8ff;color:#9333ea;"><i class="bi bi-calendar-month"></i></div>
+            <div class="value">{{ this_month }}</div>
+            <div class="label">This Month</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="stat-card mb-4">
+    <h6 class="fw-semibold mb-2"><i class="bi bi-funnel me-2"></i>Filters</h6>
+    <form method="get">
+        <div class="row g-2">
+            <div class="col-md-3">{{ filter_form.q }}</div>
+            <div class="col-md-2">{{ filter_form.state }}</div>
+            <div class="col-md-2">{{ filter_form.priority }}</div>
+            <div class="col-md-2">{{ filter_form.task_type }}</div>
+            <div class="col-md-2">{{ filter_form.assigned_to }}</div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-search"></i></button>
+            </div>
+        </div>
+        <div class="row g-2 mt-1">
+            <div class="col-md-2">
+                <small class="text-muted">From:</small>{{ filter_form.date_from }}
+            </div>
+            <div class="col-md-2">
+                <small class="text-muted">To:</small>{{ filter_form.date_to }}
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <a href="{% url 'tasks:report' %}" class="btn btn-outline-secondary w-100">Clear</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Analytics Cards -->
+<div class="row g-3 mb-4">
+    <!-- By State -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-diagram-3 me-2 text-primary"></i>By State</h6>
+            {% for s in by_state %}
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    {% include 'tasks/_state_badge.html' with state=s %}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <div style="background:#e2e8f0;border-radius:4px;height:8px;width:80px;overflow:hidden;">
+                        <div style="background:#2563eb;height:100%;width:{% if total %}{% widthratio s.task_count total 100 %}{% else %}0{% endif %}%;"></div>
+                    </div>
+                    <span class="fw-bold small">{{ s.task_count }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- By Priority -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-flag me-2 text-primary"></i>By Priority</h6>
+            {% for p in by_priority %}
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                {% include 'tasks/_priority_badge.html' with priority=p %}
+                <div class="d-flex align-items-center gap-2">
+                    <div style="background:#e2e8f0;border-radius:4px;height:8px;width:80px;overflow:hidden;">
+                        <div style="background:#2563eb;height:100%;width:{% if total %}{% widthratio p.task_count total 100 %}{% else %}0{% endif %}%;"></div>
+                    </div>
+                    <span class="fw-bold small">{{ p.task_count }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- By Type -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-tag me-2 text-primary"></i>By Type</h6>
+            {% for t in by_type %}
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="badge bg-secondary">{{ t.name }}</span>
+                <div class="d-flex align-items-center gap-2">
+                    <div style="background:#e2e8f0;border-radius:4px;height:8px;width:80px;overflow:hidden;">
+                        <div style="background:#2563eb;height:100%;width:{% if total %}{% widthratio t.task_count total 100 %}{% else %}0{% endif %}%;"></div>
+                    </div>
+                    <span class="fw-bold small">{{ t.task_count }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Tasks Per Employee -->
+<div class="table-card mb-4">
+    <div class="card-header"><i class="bi bi-people me-2"></i>Tasks Per Employee</div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr><th>Employee</th><th>Total Assigned</th><th>Open</th><th>Closed</th></tr>
+            </thead>
+            <tbody>
+                {% for emp in by_employee %}
+                <tr>
+                    <td class="fw-semibold">{{ emp.get_full_name|default:emp.username }}</td>
+                    <td><span class="badge bg-primary">{{ emp.task_count }}</span></td>
+                    <td><span class="badge bg-warning text-dark">{{ emp.open_count }}</span></td>
+                    <td><span class="badge bg-success">{{ emp.task_count|add:"-"|add:emp.open_count }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-3">No data available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Pending Tasks -->
+<div class="table-card mb-4">
+    <div class="card-header d-flex justify-content-between">
+        <span><i class="bi bi-hourglass-split me-2"></i>Pending Tasks (Open)</span>
+        <span class="badge bg-warning text-dark">{{ pending_tasks|length }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr><th>Ticket</th><th>Title</th><th>Priority</th><th>Assigned To</th><th>Age</th><th>Due</th></tr>
+            </thead>
+            <tbody>
+                {% for task in pending_tasks %}
+                <tr {% if task.is_overdue %}class="table-danger"{% endif %}>
+                    <td><a href="{% url 'tasks:detail' task.pk %}" class="text-primary fw-bold text-decoration-none">{{ task.ticket_number }}</a></td>
+                    <td>{{ task.title|truncatechars:50 }}</td>
+                    <td>{% include 'tasks/_priority_badge.html' with priority=task.priority %}</td>
+                    <td><small>{{ task.assigned_to.get_full_name|default:"Unassigned" }}</small></td>
+                    <td><small class="text-muted">{{ task.age_display }}</small></td>
+                    <td><small class="{% if task.is_overdue %}text-danger fw-bold{% else %}text-muted{% endif %}">{{ task.due_date|date:"d M Y"|default:"—" }}</small></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-3">No pending tasks.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Completed Tasks -->
+<div class="table-card">
+    <div class="card-header d-flex justify-content-between">
+        <span><i class="bi bi-check2-all me-2"></i>Recently Completed</span>
+        <span class="badge bg-success">{{ completed_tasks|length }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr><th>Ticket</th><th>Title</th><th>State</th><th>Assigned To</th><th>Closed</th></tr>
+            </thead>
+            <tbody>
+                {% for task in completed_tasks %}
+                <tr>
+                    <td><a href="{% url 'tasks:detail' task.pk %}" class="text-primary fw-bold text-decoration-none">{{ task.ticket_number }}</a></td>
+                    <td>{{ task.title|truncatechars:50 }}</td>
+                    <td>{% include 'tasks/_state_badge.html' with state=task.state %}</td>
+                    <td><small>{{ task.assigned_to.get_full_name|default:"—" }}</small></td>
+                    <td><small class="text-muted">{{ task.updated_at|date:"d M Y" }}</small></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-3">No completed tasks.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

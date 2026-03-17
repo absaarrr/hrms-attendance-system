@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Salary Slip — {{ record.get_month_display }} {{ record.year }}{% endblock %}
+{% block page_title %}Salary Slip{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-end gap-2 mb-3">
+  <a href="{% url 'payroll:slip' record.pk %}?pdf=1" class="btn btn-primary">
+    <i class="bi bi-download me-1"></i>Download PDF
+  </a>
+  <button onclick="window.print()" class="btn btn-outline-secondary">
+    <i class="bi bi-printer me-1"></i>Print
+  </button>
+</div>
+
+<!-- Slip Card -->
+<div class="stat-card mx-auto" style="max-width:780px;" id="slip-printable">
+
+  <!-- Header -->
+  <div class="text-center p-4 mb-4 rounded-3" style="background:linear-gradient(135deg,#1e293b,#334155);">
+    <h3 class="text-white fw-bold mb-1">SALARY SLIP</h3>
+    <div class="text-white-50">{{ record.get_month_display }} {{ record.year }}</div>
+  </div>
+
+  <!-- Employee Info -->
+  <div class="row g-3 mb-4 px-2">
+    <div class="col-md-6">
+      <table class="table table-sm table-borderless mb-0">
+        <tr><td class="text-muted fw-semibold" style="width:40%;">Employee</td>
+            <td>{{ record.employee.get_full_name }}</td></tr>
+        <tr><td class="text-muted fw-semibold">Employee ID</td>
+            <td>{{ record.employee.employee_id }}</td></tr>
+        <tr><td class="text-muted fw-semibold">Department</td>
+            <td>{{ record.employee.department }}</td></tr>
+      </table>
+    </div>
+    <div class="col-md-6">
+      <table class="table table-sm table-borderless mb-0">
+        <tr><td class="text-muted fw-semibold" style="width:40%;">Designation</td>
+            <td>{{ record.employee.role }}</td></tr>
+        <tr><td class="text-muted fw-semibold">Days Worked</td>
+            <td>{{ record.days_worked }}</td></tr>
+        <tr><td class="text-muted fw-semibold">Status</td>
+            <td>
+              {% if record.status == 'paid' %}<span class="badge bg-success">Paid</span>
+              {% elif record.status == 'generated' %}<span class="badge bg-primary">Generated</span>
+              {% else %}<span class="badge bg-secondary">Draft</span>{% endif %}
+            </td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- Earnings & Deductions -->
+  <div class="row g-3 mb-4 px-2">
+    <div class="col-md-6">
+      <div class="p-3 rounded-3" style="background:#f0fdf4;border:1px solid #bbf7d0;">
+        <h6 class="fw-bold text-success mb-3">EARNINGS</h6>
+        <table class="table table-sm table-borderless mb-0">
+          <tr><td>Basic Salary</td><td class="text-end fw-semibold">₹{{ record.basic_salary|floatformat:2 }}</td></tr>
+          <tr><td>HRA</td><td class="text-end fw-semibold">₹{{ record.hra|floatformat:2 }}</td></tr>
+          <tr><td>Transport Allowance</td><td class="text-end fw-semibold">₹{{ record.transport_allowance|floatformat:2 }}</td></tr>
+          <tr><td>Other Allowances</td><td class="text-end fw-semibold">₹{{ record.other_allowances|floatformat:2 }}</td></tr>
+          <tr><td>Bonus</td><td class="text-end fw-semibold">₹{{ record.bonus|floatformat:2 }}</td></tr>
+          <tr class="border-top"><td class="fw-bold">Gross Salary</td>
+              <td class="text-end fw-bold text-success">₹{{ record.gross_salary|floatformat:2 }}</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="p-3 rounded-3" style="background:#fef2f2;border:1px solid #fecaca;">
+        <h6 class="fw-bold text-danger mb-3">DEDUCTIONS</h6>
+        <table class="table table-sm table-borderless mb-0">
+          <tr><td>PF Deduction</td><td class="text-end fw-semibold">₹{{ record.pf_deduction|floatformat:2 }}</td></tr>
+          <tr><td>Tax (TDS)</td><td class="text-end fw-semibold">₹{{ record.tax_deduction|floatformat:2 }}</td></tr>
+          <tr><td>Other Deductions</td><td class="text-end fw-semibold">₹{{ record.other_deductions|floatformat:2 }}</td></tr>
+          <tr class="border-top"><td class="fw-bold">Total Deductions</td>
+              <td class="text-end fw-bold text-danger">₹{{ record.total_deductions|floatformat:2 }}</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Net Salary -->
+  <div class="p-4 rounded-3 text-center mx-2 mb-3"
+       style="background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;">
+    <div class="text-white-50 small mb-1">NET SALARY</div>
+    <div class="fw-bold" style="font-size:2.5rem;">₹ {{ record.net_salary|floatformat:2 }}</div>
+    {% if record.paid_on %}
+    <div class="text-white-50 small mt-1">Paid on {{ record.paid_on|date:"M d, Y" }}</div>
+    {% endif %}
+  </div>
+
+  {% if record.notes %}
+  <div class="mx-2 mb-3 text-muted small">
+    <strong>Notes:</strong> {{ record.notes }}
+  </div>
+  {% endif %}
+
+</div>
+
+<style>
+@media print {
+  #sidebar, nav, .btn, .breadcrumb { display:none !important; }
+  #slip-printable { box-shadow:none !important; max-width:100% !important; }
+}
+</style>
+{% endblock %}

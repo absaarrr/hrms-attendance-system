@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Review Leave{% endblock %}
+{% block page_title %}Review Leave Request{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+
+    <!-- Request Details Card -->
+    <div class="stat-card mb-4">
+      <h5 class="fw-bold mb-4"><i class="bi bi-calendar-check me-2 text-primary"></i>Leave Request Details</h5>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="text-muted small">Employee</label>
+          <div class="fw-semibold fs-5">{{ leave.employee.get_full_name }}</div>
+          <div class="text-muted small">{{ leave.employee.employee_id }} · {{ leave.employee.department }}</div>
+        </div>
+        <div class="col-md-6">
+          <label class="text-muted small">Leave Type</label>
+          <div>
+            <span class="badge rounded-pill fs-6" style="background:{{ leave.leave_type.color }};color:#fff;">
+              {{ leave.leave_type.name }}
+            </span>
+            {% if not leave.leave_type.is_paid %}
+            <span class="badge bg-secondary ms-1">Unpaid</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="col-md-4">
+          <label class="text-muted small">From</label>
+          <div class="fw-semibold">{{ leave.start_date|date:"M d, Y" }}</div>
+        </div>
+        <div class="col-md-4">
+          <label class="text-muted small">To</label>
+          <div class="fw-semibold">{{ leave.end_date|date:"M d, Y" }}</div>
+        </div>
+        <div class="col-md-4">
+          <label class="text-muted small">Duration</label>
+          <div class="fw-bold fs-4 text-primary">{{ leave.total_days }} day{{ leave.total_days|pluralize }}</div>
+        </div>
+        <div class="col-12">
+          <label class="text-muted small">Reason</label>
+          <div class="p-3 bg-light rounded-3">{{ leave.reason|default:"No reason provided." }}</div>
+        </div>
+        <div class="col-md-6">
+          <label class="text-muted small">Applied On</label>
+          <div>{{ leave.created_at|date:"M d, Y H:i" }}</div>
+        </div>
+        <div class="col-md-6">
+          <label class="text-muted small">Current Status</label>
+          <div>
+            <span class="badge rounded-pill" style="background:{{ leave.status_color }};color:#fff;font-size:0.9rem;">
+              {{ leave.get_status_display }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Review Form -->
+    {% if leave.status == 'pending' %}
+    <div class="stat-card">
+      <h6 class="fw-bold mb-3"><i class="bi bi-pencil-square me-2 text-warning"></i>Your Decision</h6>
+      <form method="post">
+        {% csrf_token %}
+        <div class="d-flex gap-4 mb-3">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="action" value="approved"
+                   id="act-approve" required>
+            <label class="form-check-label text-success fw-semibold" for="act-approve">
+              <i class="bi bi-check-circle me-1"></i>Approve
+            </label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="action" value="rejected" id="act-reject">
+            <label class="form-check-label text-danger fw-semibold" for="act-reject">
+              <i class="bi bi-x-circle me-1"></i>Reject
+            </label>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Review Note (optional)</label>
+          <textarea name="review_note" class="form-control" rows="3"
+                    placeholder="Add a note for the employee..."></textarea>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-send me-1"></i>Submit Decision
+          </button>
+          <a href="{% url 'leave_management:requests_list' %}" class="btn btn-outline-secondary">
+            Back
+          </a>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="stat-card">
+      <h6 class="fw-bold mb-3">Review Note</h6>
+      <p class="text-muted">{{ leave.review_note|default:"No note." }}</p>
+      <div class="text-muted small">
+        Reviewed by {{ leave.reviewed_by.get_full_name|default:"—" }}
+        {% if leave.reviewed_at %}on {{ leave.reviewed_at|date:"M d, Y H:i" }}{% endif %}
+      </div>
+      <a href="{% url 'leave_management:requests_list' %}" class="btn btn-outline-secondary mt-3">
+        <i class="bi bi-arrow-left me-1"></i>Back to List
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

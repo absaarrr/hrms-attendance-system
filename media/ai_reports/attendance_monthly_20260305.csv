@@ -1,0 +1,4 @@
+first_name,last_name,employee_id,department_name,date,status,working_hours
+Suraj,T,EMP001,Engineering,2026-03-05,approved,4.01
+Absar,Alam,EMP002,Engineering,2026-03-05,approved,0.04
+Absar,Alam,EMP002,Engineering,2026-03-04,present,10.04

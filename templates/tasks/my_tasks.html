@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% block title %}My Tasks{% endblock %}
+{% block page_title %}My Tasks{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="fw-bold mb-0">My Tasks</h5>
+        <p class="text-muted small mb-0">{{ total }} task(s) total</p>
+    </div>
+    <a href="{% url 'tasks:create' %}" class="btn btn-primary">
+        <i class="bi bi-plus-circle me-1"></i>New Task
+    </a>
+</div>
+
+<!-- Tabs -->
+<ul class="nav nav-tabs mb-4" id="myTasksTabs">
+    <li class="nav-item">
+        <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#assigned">
+            <i class="bi bi-person-check me-1"></i>Assigned to Me
+            <span class="badge bg-primary ms-1">{{ assigned_tasks|length }}</span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#owned">
+            <i class="bi bi-person-badge me-1"></i>Created by Me
+            <span class="badge bg-secondary ms-1">{{ owned_tasks|length }}</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- Assigned to me -->
+    <div class="tab-pane fade show active" id="assigned">
+        <div class="table-card">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ticket #</th>
+                            <th>Title</th>
+                            <th>Type</th>
+                            <th>Priority</th>
+                            <th>State</th>
+                            <th>Owner</th>
+                            <th>Age</th>
+                            <th>Due</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for task in assigned_tasks %}
+                        <tr {% if task.is_overdue %}class="table-danger"{% endif %}>
+                            <td>
+                                <a href="{% url 'tasks:detail' task.pk %}" class="fw-bold text-primary text-decoration-none">
+                                    {{ task.ticket_number }}
+                                </a>
+                            </td>
+                            <td>
+                                <a href="{% url 'tasks:detail' task.pk %}" class="text-dark text-decoration-none">
+                                    {{ task.title|truncatechars:45 }}
+                                </a>
+                                {% if task.is_overdue %}<span class="badge bg-danger ms-1">Overdue</span>{% endif %}
+                            </td>
+                            <td><small class="text-muted">{{ task.task_type.name|default:"—" }}</small></td>
+                            <td>{% include 'tasks/_priority_badge.html' with priority=task.priority %}</td>
+                            <td>{% include 'tasks/_state_badge.html' with state=task.state %}</td>
+                            <td><small>{{ task.owner.get_full_name|default:task.owner.username }}</small></td>
+                            <td><small class="text-muted">{{ task.age_display }}</small></td>
+                            <td>
+                                <small class="{% if task.is_overdue %}text-danger fw-bold{% else %}text-muted{% endif %}">
+                                    {{ task.due_date|date:"d M"|default:"—" }}
+                                </small>
+                            </td>
+                            <td>
+                                <div class="d-flex gap-1">
+                                    <a href="{% url 'tasks:detail' task.pk %}" class="btn btn-sm btn-outline-secondary py-0 px-2">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="{% url 'tasks:edit' task.pk %}" class="btn btn-sm btn-outline-primary py-0 px-2">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">
+                                <i class="bi bi-person-check display-6 d-block mb-2"></i>
+                                No tasks assigned to you.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Created by me -->
+    <div class="tab-pane fade" id="owned">
+        <div class="table-card">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ticket #</th>
+                            <th>Title</th>
+                            <th>Type</th>
+                            <th>Priority</th>
+                            <th>State</th>
+                            <th>Assigned To</th>
+                            <th>Age</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for task in owned_tasks %}
+                        <tr {% if task.is_overdue %}class="table-danger"{% endif %}>
+                            <td>
+                                <a href="{% url 'tasks:detail' task.pk %}" class="fw-bold text-primary text-decoration-none">
+                                    {{ task.ticket_number }}
+                                </a>
+                            </td>
+                            <td>
+                                <a href="{% url 'tasks:detail' task.pk %}" class="text-dark text-decoration-none">
+                                    {{ task.title|truncatechars:45 }}
+                                </a>
+                            </td>
+                            <td><small class="text-muted">{{ task.task_type.name|default:"—" }}</small></td>
+                            <td>{% include 'tasks/_priority_badge.html' with priority=task.priority %}</td>
+                            <td>{% include 'tasks/_state_badge.html' with state=task.state %}</td>
+                            <td>
+                                <small>{{ task.assigned_to.get_full_name|default:task.assigned_to.username|default:"Unassigned" }}</small>
+                            </td>
+                            <td><small class="text-muted">{{ task.age_display }}</small></td>
+                            <td>
+                                <div class="d-flex gap-1">
+                                    <a href="{% url 'tasks:detail' task.pk %}" class="btn btn-sm btn-outline-secondary py-0 px-2">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="{% url 'tasks:edit' task.pk %}" class="btn btn-sm btn-outline-primary py-0 px-2">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                <i class="bi bi-journal-plus display-6 d-block mb-2"></i>
+                                You haven't created any tasks yet.
+                                <br><a href="{% url 'tasks:create' %}" class="btn btn-sm btn-primary mt-2">Create Task</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

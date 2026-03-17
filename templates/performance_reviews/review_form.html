@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}{% if is_edit %}Edit Review{% else %}Create Review{% endif %}{% endblock %}
+{% block page_title %}{% if is_edit %}Edit{% else %}Create{% endif %} Performance Review{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="stat-card">
+      <h5 class="fw-bold mb-4"><i class="bi bi-star me-2 text-warning"></i>Review Details</h5>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Employee *</label>
+            {{ form.employee }}
+            {% if form.employee.errors %}<div class="text-danger small">{{ form.employee.errors }}</div>{% endif %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Period Type</label>
+            {{ form.period_type }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Period Start *</label>
+            {{ form.period_start }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Period End *</label>
+            {{ form.period_end }}
+          </div>
+        </div>
+
+        <hr class="my-4">
+
+        <!-- Supervisor Rating -->
+        <div class="mb-4">
+          <label class="form-label fw-semibold">Supervisor Rating (0–10)</label>
+          <div class="d-flex align-items-center gap-3">
+            {{ form.supervisor_rating }}
+            <span class="badge bg-primary fs-5" id="rating-display">0</span>
+          </div>
+          <div class="text-muted small mt-1">Drag the slider to set your rating</div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Strengths</label>
+            {{ form.strengths }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Areas for Improvement</label>
+            {{ form.improvements }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">General Comments</label>
+            {{ form.comments }}
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <div class="form-check">
+            {{ form.is_published }}
+            <label class="form-check-label" for="{{ form.is_published.id_for_label }}">
+              <strong>Publish Review</strong>
+              <span class="text-muted small">(visible to employee)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="alert alert-info mt-3 small">
+          <i class="bi bi-info-circle me-1"></i>
+          Scores are automatically computed from attendance and timesheet data for the selected period.
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-save me-1"></i>{% if is_edit %}Update{% else %}Create{% endif %} Review
+          </button>
+          <a href="{% url 'performance_reviews:list' %}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+const slider  = document.querySelector('[name=supervisor_rating]');
+const display = document.getElementById('rating-display');
+if (slider) {
+  const update = () => { display.textContent = slider.value + '/10'; };
+  slider.addEventListener('input', update);
+  update();
+}
+</script>
+{% endblock %}

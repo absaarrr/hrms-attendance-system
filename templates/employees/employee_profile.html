@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+{% block title %}{{ employee.get_full_name }} - Profile{% endblock %}
+{% block page_title %}Employee Profile{% endblock %}
+
+{% block content %}
+<!-- Profile Header -->
+<div class="p-4 rounded-3 mb-4" style="background:linear-gradient(135deg,#1e293b,#334155);">
+    <div class="d-flex align-items-center gap-4 flex-wrap">
+        {% if employee.photo %}
+        <img src="{{ employee.photo.url }}" class="rounded-circle border border-3 border-white" width="90" height="90" style="object-fit:cover;">
+        {% else %}
+        <div class="user-avatar border border-3 border-white" style="width:90px;height:90px;font-size:2rem;">
+            {{ employee.first_name.0 }}{{ employee.last_name.0 }}
+        </div>
+        {% endif %}
+        <div class="flex-fill">
+            <h3 class="fw-bold mb-1 text-white">
+                {{ employee.get_title_display|default:"" }} {{ employee.get_full_name }}
+            </h3>
+            <p class="text-light opacity-75 mb-2">{{ employee.business_title|default:employee.role|default:"Employee" }}</p>
+            <div class="d-flex flex-wrap gap-3 small text-light opacity-75">
+                <span><i class="bi bi-building me-1"></i>{{ employee.department.name|default:"—" }}</span>
+                <span><i class="bi bi-geo-alt me-1"></i>{{ employee.location|default:"—" }}</span>
+                <span><i class="bi bi-envelope me-1"></i>{{ employee.employee_email }}</span>
+                <span><code class="text-warning">{{ employee.employee_id }}</code></span>
+            </div>
+        </div>
+        <div class="d-flex flex-column gap-2">
+            {% if user.is_superuser or user.profile.role == 'admin' %}
+            <a href="{% url 'employees:employee_edit' employee.pk %}" class="btn btn-warning btn-sm">
+                <i class="bi bi-pencil me-1"></i>Edit
+            </a>
+            <a href="{% url 'documents:upload' %}?employee={{ employee.pk }}" class="btn btn-success btn-sm">
+                <i class="bi bi-upload me-1"></i>Upload Doc
+            </a>
+            {% endif %}
+            {% if employee.is_active %}
+            <span class="badge bg-success py-2">Active</span>
+            {% else %}
+            <span class="badge bg-danger py-2">Inactive</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Tabs -->
+<ul class="nav nav-tabs mb-4" id="profileTabs">
+    <li class="nav-item">
+        <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#personal">
+            <i class="bi bi-person me-1"></i>Personal
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#employment">
+            <i class="bi bi-briefcase me-1"></i>Employment
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#identification">
+            <i class="bi bi-card-text me-1"></i>Identification
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#documents">
+            <i class="bi bi-folder me-1"></i>Documents
+            {% if documents %}<span class="badge bg-primary ms-1">{{ documents|length }}</span>{% endif %}
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#attendance">
+            <i class="bi bi-calendar3 me-1"></i>Attendance
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- Personal Info -->
+    <div class="tab-pane fade show active" id="personal">
+        <div class="stat-card">
+            <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-person-circle me-2"></i>Personal Information</h6>
+            <div class="row g-3">
+                {% include 'employees/_profile_field.html' with label="Full Name" value=employee.get_full_name %}
+                {% include 'employees/_profile_field.html' with label="Title" value=employee.get_title_display %}
+                {% include 'employees/_profile_field.html' with label="Date of Birth" value=employee.date_of_birth|date:"d M Y" %}
+                {% include 'employees/_profile_field.html' with label="Age" value=employee.age %}
+                {% include 'employees/_profile_field.html' with label="Gender" value=employee.get_gender_display %}
+                {% include 'employees/_profile_field.html' with label="Blood Group" value=employee.blood_group %}
+                {% include 'employees/_profile_field.html' with label="Nationality" value=employee.nationality %}
+                {% include 'employees/_profile_field.html' with label="Marital Status" value=employee.get_marital_status_display %}
+                {% include 'employees/_profile_field.html' with label="Personal Email" value=employee.personal_email %}
+                {% include 'employees/_profile_field.html' with label="Phone" value=employee.phone %}
+                {% include 'employees/_profile_field.html' with label="Address" value=employee.address col="col-12" %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Employment Info -->
+    <div class="tab-pane fade" id="employment">
+        <div class="stat-card">
+            <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-briefcase me-2"></i>Employment Details</h6>
+            <div class="row g-3">
+                {% include 'employees/_profile_field.html' with label="Employee ID" value=employee.employee_id %}
+                {% include 'employees/_profile_field.html' with label="Company Email" value=employee.company_email %}
+                {% include 'employees/_profile_field.html' with label="Date of Joining" value=employee.date_of_joining|date:"d M Y" %}
+                {% include 'employees/_profile_field.html' with label="Department" value=employee.department.name %}
+                {% include 'employees/_profile_field.html' with label="Role" value=employee.role %}
+                {% include 'employees/_profile_field.html' with label="Business Title" value=employee.business_title %}
+                {% include 'employees/_profile_field.html' with label="Business Unit" value=employee.business_unit %}
+                {% include 'employees/_profile_field.html' with label="Supervisor" value=employee.supervisor.get_full_name %}
+                {% include 'employees/_profile_field.html' with label="Client" value=employee.client %}
+                {% include 'employees/_profile_field.html' with label="Project" value=employee.project %}
+                {% include 'employees/_profile_field.html' with label="Location" value=employee.location %}
+                {% include 'employees/_profile_field.html' with label="PF Code" value=employee.pf_code %}
+                {% include 'employees/_profile_field.html' with label="Probation From" value=employee.probation_from_date|date:"d M Y" %}
+                {% include 'employees/_profile_field.html' with label="Probation To" value=employee.probation_to_date|date:"d M Y" %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Identification -->
+    <div class="tab-pane fade" id="identification">
+        <div class="stat-card">
+            <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-card-text me-2"></i>Identification Details</h6>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Aadhar Number</div>
+                        <div class="fw-semibold">
+                            {% if employee.aadhar_number %}
+                            <span class="blur-sensitive">{{ employee.aadhar_number }}</span>
+                            {% else %}—{% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">PAN Number</div>
+                        <div class="fw-semibold">{{ employee.pan_number|default:"—" }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Documents -->
+    <div class="tab-pane fade" id="documents">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0"><i class="bi bi-folder me-2 text-primary"></i>Documents</h6>
+            {% if user.is_superuser or user.profile.role == 'admin' %}
+            <a href="{% url 'documents:upload' %}?employee={{ employee.pk }}" class="btn btn-sm btn-success">
+                <i class="bi bi-upload me-1"></i>Upload
+            </a>
+            {% endif %}
+        </div>
+        {% if documents %}
+        <div class="row g-3">
+            {% for doc in documents %}
+            <div class="col-md-4">
+                <div class="stat-card h-100">
+                    <div class="d-flex align-items-start gap-2 mb-2">
+                        <div class="icon" style="background:#dbeafe;color:#2563eb;width:40px;height:40px;min-width:40px;">
+                            {% if doc.is_pdf %}<i class="bi bi-file-pdf"></i>
+                            {% elif doc.is_image %}<i class="bi bi-image"></i>
+                            {% else %}<i class="bi bi-file-earmark"></i>{% endif %}
+                        </div>
+                        <div class="flex-fill">
+                            <div class="fw-semibold small">{{ doc.title }}</div>
+                            <small class="text-muted">{{ doc.get_document_type_display }}</small>
+                        </div>
+                        {% if doc.is_verified %}
+                        <i class="bi bi-patch-check-fill text-success" title="Verified"></i>
+                        {% endif %}
+                    </div>
+                    <small class="text-muted d-block mb-2">
+                        <i class="bi bi-calendar3 me-1"></i>{{ doc.uploaded_at|date:"d M Y" }}
+                    </small>
+                    <a href="{% url 'documents:detail' doc.pk %}" class="btn btn-sm btn-outline-primary w-100">
+                        <i class="bi bi-eye me-1"></i>View
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-folder2-open display-4 d-block mb-3"></i>
+            <p>No documents uploaded yet.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Attendance -->
+    <div class="tab-pane fade" id="attendance">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0"><i class="bi bi-calendar3 me-2 text-primary"></i>Recent Attendance</h6>
+            <a href="{% url 'attendance:history' %}" class="btn btn-sm btn-outline-primary">Full History</a>
+        </div>
+        <div class="table-card">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>Date</th><th>Login</th><th>Logout</th><th>Hours</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for att in attendance_recent %}
+                        <tr>
+                            <td>{{ att.date|date:"D, d M Y" }}</td>
+                            <td>{{ att.login_time|time:"H:i"|default:"—" }}</td>
+                            <td>{{ att.logout_time|time:"H:i"|default:"—" }}</td>
+                            <td>{{ att.working_hours|default:"—" }}{% if att.working_hours %}h{% endif %}</td>
+                            <td>
+                                <span class="badge rounded-pill
+                                    {% if att.status == 'present' or att.status == 'approved' %}badge-present
+                                    {% elif att.status == 'absent' %}badge-absent
+                                    {% elif att.status == 'leave' %}badge-leave
+                                    {% else %}badge-pending{% endif %}">
+                                    {{ att.get_status_display }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted py-3">No attendance records.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

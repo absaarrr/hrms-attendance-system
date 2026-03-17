@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}My Leaves{% endblock %}
+{% block page_title %}My Leave History{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h5 class="fw-bold mb-0">My Leave Requests</h5>
+  <a href="{% url 'leave_management:apply' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus me-1"></i>New Request
+  </a>
+</div>
+
+<!-- Filters -->
+<div class="stat-card mb-3 py-2">
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <span class="text-muted small me-2">Filter:</span>
+    {% for val, label in request_choices %}
+    <a href="?status={{ val }}"
+       class="btn btn-sm {% if status_filter == val %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+      {{ label }}
+    </a>
+    {% endfor %}
+    <a href="?" class="btn btn-sm {% if not status_filter %}btn-secondary{% else %}btn-outline-secondary{% endif %}">All</a>
+  </div>
+</div>
+
+<div class="stat-card p-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr class="table-header-row">
+          <th>Leave Type</th><th>From</th><th>To</th><th>Days</th>
+          <th>Reason</th><th>Status</th><th>Reviewed By</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in requests %}
+        <tr>
+          <td>
+            <span class="badge rounded-pill" style="background:{{ req.leave_type.color }};color:#fff;">
+              {{ req.leave_type.name }}
+            </span>
+          </td>
+          <td>{{ req.start_date|date:"M d, Y" }}</td>
+          <td>{{ req.end_date|date:"M d, Y" }}</td>
+          <td class="fw-semibold">{{ req.total_days }}d</td>
+          <td class="text-muted small">{{ req.reason|default:"—"|truncatechars:30 }}</td>
+          <td>
+            <span class="badge rounded-pill" style="background:{{ req.status_color }};color:#fff;">
+              {{ req.get_status_display }}
+            </span>
+          </td>
+          <td class="text-muted small">
+            {{ req.reviewed_by.get_full_name|default:"—" }}
+            {% if req.reviewed_at %}<br><small>{{ req.reviewed_at|date:"M d" }}</small>{% endif %}
+          </td>
+          <td>
+            {% if req.status == 'pending' %}
+            <form method="post" action="{% url 'leave_management:cancel' req.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger"
+                      onclick="return confirm('Cancel this request?')">
+                <i class="bi bi-x"></i>
+              </button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center py-5 text-muted">
+          <i class="bi bi-calendar-x" style="font-size:2rem;"></i>
+          <p class="mt-2">No leave requests found.</p>
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

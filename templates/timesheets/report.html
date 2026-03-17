@@ -1,0 +1,307 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Timesheet Report{% endblock %}
+{% block page_title %}Timesheet Reports{% endblock %}
+
+{% block content %}
+<style>
+    .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 24px; }
+    @media(max-width:992px){ .kpi-grid { grid-template-columns: repeat(3,1fr); } }
+    @media(max-width:576px){ .kpi-grid { grid-template-columns: repeat(2,1fr); } }
+    .kpi { background: #fff; border-radius: 12px; padding: 18px 14px; border: 1px solid #e2e8f0;
+           text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .kpi .val { font-size: 1.7rem; font-weight: 700; color: #1e293b; }
+    .kpi .lbl { font-size: 0.74rem; color: #64748b; margin-top: 2px; }
+    .chart-card { background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;
+                  padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .chart-card h6 { font-weight: 700; font-size: 0.88rem; color: #1e293b; margin-bottom: 14px; }
+    .status-pill { padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; }
+    .table th { font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .table td { font-size: 0.82rem; vertical-align: middle; }
+    .progress-mini { height: 5px; border-radius: 3px; background: #e2e8f0; }
+    .progress-mini-fill { height: 5px; border-radius: 3px; background: #2563eb; }
+</style>
+
+<!-- Header + export -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0">Timesheet Analytics</h5>
+        <p class="text-muted small mb-0">Task hours, productivity, and project breakdown</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="?{{ request.GET.urlencode }}&export=excel" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i>Export Excel
+        </a>
+        {% if role in 'admin,supervisor' %}
+        <a href="{% url 'timesheets:team' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-people me-1"></i>Team View
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="stat-card mb-4">
+    <form method="get" id="filter-form">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">From</label>
+                {{ form.date_from }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">To</label>
+                {{ form.date_to }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Project</label>
+                {{ form.project }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Status</label>
+                {{ form.status }}
+            </div>
+            {% if role == 'admin' %}
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Employee</label>
+                <select name="employee_id" class="form-select form-select-sm">
+                    <option value="">All Employees</option>
+                    {% for emp in scope_employees %}
+                    <option value="{{ emp.pk }}"
+                        {% if request.GET.employee_id == emp.pk|stringformat:'s' %}selected{% endif %}>
+                        {{ emp.get_full_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary flex-grow-1 btn-sm">
+                    <i class="bi bi-filter me-1"></i>Apply
+                </button>
+                <a href="{% url 'timesheets:report' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-x"></i>
+                </a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-grid">
+    <div class="kpi">
+        <div class="val text-primary">{{ summary.total_hours|default:"0"|floatformat:1 }}</div>
+        <div class="lbl"><i class="bi bi-clock me-1"></i>Total Hours</div>
+    </div>
+    <div class="kpi">
+        <div class="val">{{ summary.total_tasks|default:"0" }}</div>
+        <div class="lbl"><i class="bi bi-list-task me-1"></i>Total Tasks</div>
+    </div>
+    <div class="kpi">
+        <div class="val text-success">{{ summary.completed|default:"0" }}</div>
+        <div class="lbl"><i class="bi bi-check-circle me-1"></i>Completed</div>
+    </div>
+    <div class="kpi">
+        <div class="val text-danger">{{ summary.blocked|default:"0" }}</div>
+        <div class="lbl"><i class="bi bi-x-circle me-1"></i>Blocked</div>
+    </div>
+    <div class="kpi">
+        <div class="val">{{ summary.avg_progress|floatformat:0|default:"0" }}%</div>
+        <div class="lbl"><i class="bi bi-graph-up me-1"></i>Avg Progress</div>
+    </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="chart-card">
+            <h6><i class="bi bi-bar-chart me-2 text-primary"></i>Hours by Employee</h6>
+            <canvas id="empChart" height="90"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="chart-card">
+            <h6><i class="bi bi-pie-chart me-2 text-primary"></i>Status Breakdown</h6>
+            <canvas id="statusChart" height="160"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="chart-card">
+            <h6><i class="bi bi-folder me-2 text-primary"></i>Hours by Project</h6>
+            <canvas id="projChart" height="120"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="chart-card">
+            <h6><i class="bi bi-graph-up me-2 text-success"></i>Daily Hours Trend (Last 14 Days)</h6>
+            <canvas id="trendChart" height="120"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Data Table -->
+<div class="table-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-table me-2"></i>Task Entries ({{ tasks|length }} shown)</span>
+        <a href="?{{ request.GET.urlencode }}&export=excel" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-download me-1"></i>Download Excel
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Date</th>
+                    <th>Project</th>
+                    <th>Task ID</th>
+                    <th>Details</th>
+                    <th>Hours</th>
+                    <th>Progress</th>
+                    <th>Status</th>
+                    <th>Type</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tasks %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ t.employee.get_full_name }}</div>
+                        <div class="text-muted" style="font-size:0.72rem;">{{ t.employee.department }}</div>
+                    </td>
+                    <td class="text-nowrap">{{ t.date|date:"M d, Y" }}</td>
+                    <td><span class="fw-semibold">{{ t.project_name }}</span></td>
+                    <td>{% if t.task_id %}<code style="font-size:0.72rem;">{{ t.task_id }}</code>{% else %}—{% endif %}</td>
+                    <td style="max-width:200px;">
+                        <span title="{{ t.task_details }}">{{ t.task_details|truncatechars:55 }}</span>
+                    </td>
+                    <td class="text-nowrap fw-semibold text-primary">{{ t.hours_spent }}h</td>
+                    <td style="min-width:80px;">
+                        <div class="progress-mini">
+                            <div class="progress-mini-fill" style="width:{{ t.progress_pct }}%;"></div>
+                        </div>
+                        <span style="font-size:0.68rem;color:#64748b;">{{ t.progress_pct }}%</span>
+                    </td>
+                    <td>
+                        <span class="status-pill" style="background:
+                            {% if t.status == 'completed' %}#dcfce7;color:#166534
+                            {% elif t.status == 'in_progress' %}#dbeafe;color:#1e40af
+                            {% elif t.status == 'blocked' %}#fee2e2;color:#991b1b
+                            {% else %}#f1f5f9;color:#475569{% endif %};">
+                            {{ t.get_status_display }}
+                        </span>
+                    </td>
+                    <td><span style="font-size:0.72rem;color:#64748b;"><i class="{{ t.work_type_icon }} me-1"></i>{{ t.get_work_type_display }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" class="text-center text-muted py-4">No data for the selected filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const EMP_LABELS   = {{ emp_labels|safe }};
+const EMP_HOURS    = {{ emp_hours|safe }};
+const PROJ_LABELS  = {{ proj_labels|safe }};
+const PROJ_HOURS   = {{ proj_hours|safe }};
+const STAT_LABELS  = {{ status_labels|safe }};
+const STAT_COUNTS  = {{ status_counts|safe }};
+const TREND_LABELS = {{ trend_labels|safe }};
+const TREND_HOURS  = {{ trend_hours|safe }};
+
+const COLORS = ['#2563eb','#16a34a','#d97706','#9333ea','#0891b2',
+                '#dc2626','#059669','#7c3aed','#0284c7','#b45309'];
+
+// Hours by Employee
+new Chart(document.getElementById('empChart'), {
+    type: 'bar',
+    data: {
+        labels: EMP_LABELS,
+        datasets: [{
+            label: 'Hours',
+            data: EMP_HOURS,
+            backgroundColor: COLORS,
+            borderRadius: 6,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { ticks: { font: { size: 11 } } }
+        }
+    }
+});
+
+// Status breakdown
+new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: {
+        labels: STAT_LABELS,
+        datasets: [{
+            data: STAT_COUNTS,
+            backgroundColor: ['#dcfce7','#dbeafe','#fee2e2','#f1f5f9'],
+            borderColor:     ['#16a34a','#2563eb','#dc2626','#94a3b8'],
+            borderWidth: 2,
+        }]
+    },
+    options: {
+        cutout: '65%',
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+});
+
+// Hours by project
+new Chart(document.getElementById('projChart'), {
+    type: 'bar',
+    data: {
+        labels: PROJ_LABELS,
+        datasets: [{
+            label: 'Hours',
+            data: PROJ_HOURS,
+            backgroundColor: '#7c3aed',
+            borderRadius: 5,
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' } } }
+    }
+});
+
+// Daily trend
+new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+        labels: TREND_LABELS,
+        datasets: [{
+            label: 'Hours',
+            data: TREND_HOURS,
+            borderColor: '#16a34a',
+            backgroundColor: 'rgba(22,163,74,0.08)',
+            fill: true,
+            tension: 0.4,
+            pointBackgroundColor: '#16a34a',
+            pointRadius: 4,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { ticks: { font: { size: 10 } } }
+        }
+    }
+});
+</script>
+{% endblock %}

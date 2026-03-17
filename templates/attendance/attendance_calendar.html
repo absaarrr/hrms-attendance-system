@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Attendance Calendar{% endblock %}
+{% block page_title %}Attendance Calendar{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cal-day {
+        min-height: 84px; border: 1px solid #e2e8f0;
+        padding: 6px 5px; position: relative; background: #fff;
+        cursor: pointer; transition: all 0.15s; overflow: hidden;
+    }
+    .cal-day:hover:not(.other-month):not(.future-day) {
+        background: #eff6ff; border-color: #93c5fd; z-index: 2;
+        box-shadow: 0 2px 8px rgba(37,99,235,0.12);
+    }
+    .cal-day.today { background: #eff6ff; border-color: #2563eb; border-width: 2px; }
+    .cal-day.other-month { background: #f8fafc; opacity: 0.45; cursor: default; }
+    .cal-day.future-day  { background: #fafafa; cursor: default; opacity: 0.65; }
+    .cal-day.has-timesheet { background: #f0fdf4; }
+    .cal-day.has-timesheet:hover:not(.other-month) { background: #dcfce7; border-color: #86efac; }
+    .day-num { font-weight: 700; font-size: 0.82rem; color: #475569; line-height: 1; }
+    .cal-day.today .day-num { color: #2563eb; }
+    .att-row { display: flex; align-items: center; gap: 3px; margin-top: 4px; }
+    .cal-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+    .att-label { font-size: 0.62rem; font-weight: 700; line-height: 1; }
+    .ts-strip {
+        position: absolute; bottom: 0; left: 0; right: 0;
+        padding: 2px 5px; font-size: 0.6rem; font-weight: 700;
+        color: #fff; background: #16a34a; text-align: center;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ts-strip.partial { background: #2563eb; }
+    .add-hint {
+        position: absolute; top: 4px; right: 4px; width: 16px; height: 16px;
+        background: #2563eb; border-radius: 50%; color: #fff; font-size: 0.65rem;
+        display: flex; align-items: center; justify-content: center;
+        opacity: 0; transition: opacity 0.15s;
+    }
+    .cal-day:hover:not(.other-month):not(.future-day) .add-hint { opacity: 1; }
+    .summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 20px; }
+    @media(max-width:768px){ .summary-grid { grid-template-columns: repeat(3,1fr); } }
+    .sum-card { background: #fff; border-radius: 10px; padding: 14px; border: 1px solid #e2e8f0;
+                text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .sum-card .s-val { font-size: 1.5rem; font-weight: 700; color: #1e293b; }
+    .sum-card .s-lbl { font-size: 0.72rem; color: #64748b; margin-top: 2px; }
+    .legend-dot  { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:4px; }
+    .ts-legend   { width:16px; height:8px; border-radius:2px; display:inline-block; margin-right:4px; }
+    .quick-bar {
+        background:#fff; border:1px solid #e2e8f0; border-radius:10px;
+        padding:12px 18px; margin-bottom:16px;
+        display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% now "Y-m-d" as ts_today %}
+
+<!-- Quick Action Bar -->
+<div class="quick-bar">
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+        <span class="fw-semibold text-muted small">Quick Actions:</span>
+        <a href="{% url 'attendance:mark' %}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-clock-history me-1"></i>Mark Attendance
+        </a>
+        <a href="{% url 'timesheets:daily' date_str=ts_today %}" class="btn btn-sm btn-primary">
+            <i class="bi bi-plus-circle me-1"></i>Log Today's Tasks
+        </a>
+        <a href="{% url 'timesheets:my_tasks' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-list-task me-1"></i>My Task History
+        </a>
+    </div>
+    <div class="text-muted small"><i class="bi bi-hand-index me-1"></i>Click any date to log tasks</div>
+</div>
+
+<!-- Month Navigation -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <a href="?year={{ prev_year }}&month={{ prev_month }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-chevron-left"></i>
+    </a>
+    <h5 class="fw-bold mb-0">{{ month_name }} {{ year }}</h5>
+    <a href="?year={{ next_year }}&month={{ next_month }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-chevron-right"></i>
+    </a>
+</div>
+
+<!-- Legend -->
+<div class="d-flex flex-wrap gap-3 mb-3 small">
+    <span><span class="legend-dot" style="background:#16a34a;"></span>Present</span>
+    <span><span class="legend-dot" style="background:#dc2626;"></span>Absent</span>
+    <span><span class="legend-dot" style="background:#ca8a04;"></span>Leave</span>
+    <span><span class="legend-dot" style="background:#2563eb;"></span>Pending</span>
+    <span><span class="legend-dot" style="background:#9ca3af;"></span>Rejected</span>
+    <span><span class="ts-legend" style="background:#16a34a;"></span>Tasks logged (full day)</span>
+    <span><span class="ts-legend" style="background:#2563eb;"></span>Tasks logged (partial)</span>
+</div>
+
+<!-- Calendar Grid -->
+<div class="stat-card p-0 overflow-hidden">
+    <div class="row g-0">
+        {% for day_name in "Mon,Tue,Wed,Thu,Fri,Sat,Sun"|split:"," %}
+        <div class="col" style="text-align:center;padding:8px;background:#f8fafc;font-weight:700;font-size:0.75rem;color:#64748b;border-bottom:2px solid #e2e8f0;">
+            {{ day_name }}
+        </div>
+        {% endfor %}
+    </div>
+
+    {% for week in weeks %}
+    <div class="row g-0">
+        {% for day_data in week %}
+        {% with d=day_data %}
+        <div class="col cal-day
+            {% if not d.in_month %}other-month
+            {% elif d.is_future %}future-day
+            {% elif d.ts_count > 0 %}has-timesheet
+            {% endif %}
+            {% if d.is_today %}today{% endif %}"
+            {% if d.in_month and not d.is_future %}
+            onclick="goToTasks('{{ d.date|date:'Y-m-d' }}')"
+            title="{% if d.ts_count > 0 %}{{ d.ts_count }} task(s) — {{ d.ts_hours }}h logged. Click to view/add.{% else %}Click to log tasks for {{ d.date|date:'M d' }}{% endif %}"
+            data-bs-toggle="tooltip"
+            {% endif %}>
+
+            <div class="day-num">{{ d.date.day }}</div>
+
+            {% if d.attendance and d.in_month %}
+            <div class="att-row">
+                {% with s=d.attendance.status %}
+                <span class="cal-dot" style="background:
+                    {% if s == 'present' or s == 'approved' %}#16a34a
+                    {% elif s == 'absent' %}#dc2626
+                    {% elif s == 'leave' %}#ca8a04
+                    {% elif s == 'pending' %}#2563eb
+                    {% else %}#9ca3af{% endif %};"></span>
+                <span class="att-label" style="color:
+                    {% if s == 'present' or s == 'approved' %}#16a34a
+                    {% elif s == 'absent' %}#dc2626
+                    {% elif s == 'leave' %}#ca8a04
+                    {% elif s == 'pending' %}#2563eb
+                    {% else %}#9ca3af{% endif %};">
+                    {% if s == 'present' or s == 'approved' %}P
+                    {% elif s == 'absent' %}A
+                    {% elif s == 'leave' %}L
+                    {% elif s == 'pending' %}?
+                    {% elif s == 'rejected' %}R
+                    {% else %}{{ s|slice:":1"|upper }}{% endif %}
+                </span>
+                {% endwith %}
+                {% if d.attendance.login_time %}
+                <span style="font-size:0.58rem;color:#94a3b8;">{{ d.attendance.login_time|time:"H:i" }}</span>
+                {% endif %}
+            </div>
+            {% elif d.in_month and not d.is_future %}
+            <div class="att-row"><span class="att-label" style="color:#d1d5db;">—</span></div>
+            {% endif %}
+
+            {% if d.in_month and not d.is_future %}
+            <div class="add-hint"><i class="bi bi-pencil"></i></div>
+            {% endif %}
+
+            {% if d.ts_count > 0 and d.in_month %}
+            <div class="ts-strip {% if d.ts_hours < 7 %}partial{% endif %}">
+                <i class="bi bi-clock"></i> {{ d.ts_hours }}h &middot; {{ d.ts_count }}t
+            </div>
+            {% endif %}
+        </div>
+        {% endwith %}
+        {% endfor %}
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Summary Cards -->
+<div class="summary-grid">
+    <div class="sum-card">
+        <div class="s-val text-success" id="js-present">0</div>
+        <div class="s-lbl"><i class="bi bi-check-circle me-1 text-success"></i>Present Days</div>
+    </div>
+    <div class="sum-card">
+        <div class="s-val text-danger" id="js-absent">0</div>
+        <div class="s-lbl"><i class="bi bi-x-circle me-1 text-danger"></i>Absent</div>
+    </div>
+    <div class="sum-card">
+        <div class="s-val text-warning" id="js-leave">0</div>
+        <div class="s-lbl"><i class="bi bi-calendar-x me-1 text-warning"></i>On Leave</div>
+    </div>
+    <div class="sum-card">
+        <div class="s-val text-primary">{{ ts_days_count|default:"0" }}</div>
+        <div class="s-lbl"><i class="bi bi-list-task me-1 text-primary"></i>Days w/ Tasks</div>
+    </div>
+    <div class="sum-card">
+        <div class="s-val">{{ ts_total_hours|default:"0" }}</div>
+        <div class="s-lbl"><i class="bi bi-clock me-1"></i>Logged Hours</div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+<div class="d-flex gap-2 mt-4 flex-wrap">
+    <a href="{% url 'attendance:mark' %}" class="btn btn-primary">
+        <i class="bi bi-clock-history me-1"></i>Mark Attendance
+    </a>
+    <a href="{% url 'attendance:history' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-list-check me-1"></i>Attendance Log
+    </a>
+    <a href="{% url 'timesheets:calendar' %}" class="btn btn-outline-primary">
+        <i class="bi bi-calendar-week me-1"></i>Timesheet View
+    </a>
+    {% if user.is_superuser or user.profile.role == 'admin' or user.profile.role == 'supervisor' %}
+    <a href="{% url 'timesheets:report' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-bar-chart-line me-1"></i>Timesheet Reports
+    </a>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function goToTasks(dateStr) {
+    window.location.href = '/timesheets/daily/' + dateStr + '/';
+}
+
+// Tooltips
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+    new bootstrap.Tooltip(el, { trigger: 'hover', placement: 'top' });
+});
+
+// Compute summary counts from data attrs (more reliable than template counting)
+document.addEventListener('DOMContentLoaded', function() {
+    // Count attendance statuses from cal-dot colors
+    const weeks = document.querySelectorAll('.cal-day:not(.other-month):not(.future-day)');
+    let present = 0, absent = 0, leave = 0;
+    weeks.forEach(day => {
+        const dot = day.querySelector('.cal-dot');
+        if (!dot) return;
+        const bg = dot.style.background || dot.style.backgroundColor;
+        if (bg.includes('16a34a') || bg.includes('22c55e')) present++;
+        else if (bg.includes('dc2626') || bg.includes('ef4444')) absent++;
+        else if (bg.includes('ca8a04') || bg.includes('eab308')) leave++;
+    });
+    document.getElementById('js-present').textContent = present;
+    document.getElementById('js-absent').textContent  = absent;
+    document.getElementById('js-leave').textContent   = leave;
+});
+</script>
+{% endblock %}

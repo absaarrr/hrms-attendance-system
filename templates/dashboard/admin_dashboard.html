@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="label mb-1">Total Employees</div>
+                    <div class="value">{{ total_employees }}</div>
+                </div>
+                <div class="icon" style="background:#dbeafe;color:#2563eb;">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+            </div>
+            <div class="mt-2 small text-muted"><a href="{% url 'employees:employee_list' %}" class="text-decoration-none">View all →</a></div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="label mb-1">Present Today</div>
+                    <div class="value text-success">{{ present_today }}</div>
+                </div>
+                <div class="icon" style="background:#dcfce7;color:#16a34a;">
+                    <i class="bi bi-person-check-fill"></i>
+                </div>
+            </div>
+            <div class="mt-2 small text-muted">{{ today|date:"D, d M Y" }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="label mb-1">Pending Approvals</div>
+                    <div class="value text-warning">{{ pending_approvals }}</div>
+                </div>
+                <div class="icon" style="background:#fef9c3;color:#ca8a04;">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+            </div>
+            <div class="mt-2 small text-muted"><a href="{% url 'attendance:approval' %}" class="text-decoration-none">Review →</a></div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="label mb-1">Departments</div>
+                    <div class="value">{{ total_departments }}</div>
+                </div>
+                <div class="icon" style="background:#f3e8ff;color:#9333ea;">
+                    <i class="bi bi-diagram-3-fill"></i>
+                </div>
+            </div>
+            <div class="mt-2 small text-muted"><a href="{% url 'employees:department_list' %}" class="text-decoration-none">View all →</a></div>
+        </div>
+    </div>
+</div>
+
+<!-- Monthly Stats + Pending -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-4">
+        <div class="stat-card h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart me-2 text-primary"></i>This Month</h6>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="cal-dot" style="background:#16a34a;"></span>
+                    <span class="small">Present Days</span>
+                </div>
+                <strong class="text-success">{{ monthly_stats.present }}</strong>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="cal-dot" style="background:#dc2626;"></span>
+                    <span class="small">Absent Days</span>
+                </div>
+                <strong class="text-danger">{{ monthly_stats.absent }}</strong>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="cal-dot" style="background:#ca8a04;"></span>
+                    <span class="small">Leave Days</span>
+                </div>
+                <strong class="text-warning">{{ monthly_stats.leave }}</strong>
+            </div>
+            <hr>
+            <div class="d-flex justify-content-between small text-muted">
+                <span>Today On Leave</span>
+                <span class="fw-bold">{{ on_leave_today }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="table-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-hourglass me-2"></i>Pending Approvals</span>
+                <a href="{% url 'attendance:approval' %}" class="btn btn-sm btn-primary">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Employee</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for att in pending_list %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ att.employee.get_full_name }}</div>
+                                <small class="text-muted">{{ att.employee.employee_id }}</small>
+                            </td>
+                            <td>{{ att.date|date:"d M Y" }}</td>
+                            <td><span class="badge badge-pending rounded-pill px-3">{{ att.get_status_display }}</span></td>
+                            <td>
+                                <a href="{% url 'attendance:approve' att.pk %}" class="btn btn-xs btn-outline-primary btn-sm py-0 px-2">
+                                    Review
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No pending approvals 🎉</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Employees -->
+<div class="table-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-people me-2"></i>Recent Employees</span>
+        <a href="{% url 'employees:employee_create' %}" class="btn btn-sm btn-success">
+            <i class="bi bi-plus me-1"></i>Add New
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Department</th>
+                    <th>Joined</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for emp in recent_employees %}
+                <tr>
+                    <td><code>{{ emp.employee_id }}</code></td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="user-avatar" style="width:32px;height:32px;font-size:0.75rem;">
+                                {{ emp.first_name.0 }}{{ emp.last_name.0 }}
+                            </div>
+                            <div>
+                                <div class="fw-semibold small">{{ emp.get_full_name }}</div>
+                                <small class="text-muted">{{ emp.role }}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>{{ emp.department.name|default:"—" }}</td>
+                    <td>{{ emp.date_of_joining|date:"d M Y"|default:"—" }}</td>
+                    <td>
+                        {% if emp.is_active %}
+                        <span class="badge bg-success-subtle text-success">Active</span>
+                        {% else %}
+                        <span class="badge bg-danger-subtle text-danger">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'employees:employee_profile' emp.pk %}" class="btn btn-sm btn-outline-secondary py-0">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        <a href="{% url 'employees:employee_edit' emp.pk %}" class="btn btn-sm btn-outline-primary py-0">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No employees yet. <a href="{% url 'employees:employee_create' %}">Add one</a></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- SQL Console Quick Access Card -->
+<div class="row g-3 mt-2">
+    <div class="col-md-4">
+        <div class="stat-card d-flex align-items-center gap-3" style="border-left:4px solid #2563eb;">
+            <div class="icon" style="background:#dbeafe;color:#2563eb;flex-shrink:0;">
+                <i class="bi bi-terminal"></i>
+            </div>
+            <div class="flex-fill">
+                <div class="label mb-1">SQL Console</div>
+                <div class="fw-semibold small text-muted">Run read-only queries against the database</div>
+            </div>
+            <a href="{% url 'sql_console:console' %}" class="btn btn-sm btn-primary flex-shrink-0">
+                Open <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card d-flex align-items-center gap-3" style="border-left:4px solid #9333ea;">
+            <div class="icon" style="background:#f3e8ff;color:#9333ea;flex-shrink:0;">
+                <i class="bi bi-clock-history"></i>
+            </div>
+            <div class="flex-fill">
+                <div class="label mb-1">Query Audit Log</div>
+                <div class="fw-semibold small text-muted">View all executed SQL queries</div>
+            </div>
+            <a href="{% url 'sql_console:history' %}" class="btn btn-sm btn-outline-secondary flex-shrink-0">
+                View <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

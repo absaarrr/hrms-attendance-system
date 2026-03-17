@@ -1,0 +1,44 @@
+/* HRMS Custom Styles */
+
+/* Utility */
+.bg-success-subtle { background-color: #dcfce7 !important; }
+.bg-danger-subtle { background-color: #fee2e2 !important; }
+.bg-warning-subtle { background-color: #fef9c3 !important; }
+.bg-primary-subtle { background-color: #dbeafe !important; }
+.bg-secondary-subtle { background-color: #f1f5f9 !important; }
+
+/* Smooth scrollbar for sidebar */
+#sidebar::-webkit-scrollbar { width: 4px; }
+#sidebar::-webkit-scrollbar-thumb { background: #475569; border-radius: 2px; }
+
+/* Form focus styles */
+.form-control:focus, .form-select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+}
+
+/* Table improvements */
+.table > :not(caption) > * > * { padding: 10px 14px; }
+.table-hover tbody tr:hover { background-color: #f8fafc; }
+
+/* Badge improvements */
+.badge { font-weight: 500; letter-spacing: 0.3px; }
+
+/* Animation for cards */
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.stat-card { animation: fadeInUp 0.3s ease; }
+
+/* Calendar day hover */
+.cal-day { transition: background 0.15s ease; }
+
+/* Loading spinner */
+.spinner-overlay {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(255,255,255,0.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 9999;
+}

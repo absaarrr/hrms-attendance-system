@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}{% if is_edit %}Edit{% else %}Create{% endif %} Payroll{% endblock %}
+{% block page_title %}{% if is_edit %}Edit{% else %}Create{% endif %} Payroll Record{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="stat-card">
+      <h5 class="fw-bold mb-4"><i class="bi bi-cash-stack me-2 text-primary"></i>Payroll Details</h5>
+      <form method="post" novalidate id="payroll-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <!-- Employee & Period -->
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Employee *</label>
+            {{ form.employee }}
+            {% if form.employee.errors %}<div class="text-danger small">{{ form.employee.errors }}</div>{% endif %}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Month *</label>
+            {{ form.month }}
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">Year *</label>
+            {{ form.year }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Days Worked</label>
+            {{ form.days_worked }}
+          </div>
+        </div>
+
+        <div class="row g-4">
+          <!-- Earnings -->
+          <div class="col-md-6">
+            <div class="p-3 rounded-3" style="background:#f0fdf4;border:1px solid #bbf7d0;">
+              <h6 class="fw-bold text-success mb-3"><i class="bi bi-plus-circle me-1"></i>Earnings</h6>
+              {% for fname in 'basic_salary,hra,transport_allowance,other_allowances,bonus'|split:',' %}
+              {% with form|getattr_filter:fname as field %}
+              <div class="mb-2">
+                <label class="form-label fw-semibold small">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+              </div>
+              {% endwith %}
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Deductions -->
+          <div class="col-md-6">
+            <div class="p-3 rounded-3" style="background:#fef2f2;border:1px solid #fecaca;">
+              <h6 class="fw-bold text-danger mb-3"><i class="bi bi-dash-circle me-1"></i>Deductions</h6>
+              {% for fname in 'pf_deduction,tax_deduction,other_deductions'|split:',' %}
+              {% with form|getattr_filter:fname as field %}
+              <div class="mb-2">
+                <label class="form-label fw-semibold small">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+              </div>
+              {% endwith %}
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Net Salary Preview -->
+        <div class="mt-4 p-4 rounded-3 text-center" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;">
+          <div class="text-white-50 small">ESTIMATED NET SALARY</div>
+          <div class="fw-bold" style="font-size:2.5rem;" id="net-preview">₹ 0</div>
+          <div class="small text-white-50">
+            Gross: <span id="gross-preview">₹0</span> &nbsp;|&nbsp;
+            Deductions: <span id="deduct-preview">₹0</span>
+          </div>
+        </div>
+
+        <!-- Status & Notes -->
+        <div class="row g-3 mt-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Status</label>
+            {{ form.status }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Paid On</label>
+            {{ form.paid_on }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Notes</label>
+            {{ form.notes }}
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-save me-1"></i>{% if is_edit %}Update{% else %}Create{% endif %} Record
+          </button>
+          <a href="{% url 'payroll:list' %}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+const earnFields    = ['basic_salary','hra','transport_allowance','other_allowances','bonus'];
+const deductFields  = ['pf_deduction','tax_deduction','other_deductions'];
+
+function recalc() {
+  const val = (name) => parseFloat(document.querySelector(`[name=${name}]`)?.value || 0);
+  const gross   = earnFields.reduce((s,f) => s + val(f), 0);
+  const deduct  = deductFields.reduce((s,f) => s + val(f), 0);
+  const net     = gross - deduct;
+  document.getElementById('gross-preview').textContent   = '₹' + gross.toLocaleString('en-IN');
+  document.getElementById('deduct-preview').textContent  = '₹' + deduct.toLocaleString('en-IN');
+  document.getElementById('net-preview').textContent     = '₹ ' + net.toLocaleString('en-IN');
+}
+[...earnFields, ...deductFields].forEach(f => {
+  document.querySelector(`[name=${f}]`)?.addEventListener('input', recalc);
+});
+recalc();
+</script>
+{% endblock %}

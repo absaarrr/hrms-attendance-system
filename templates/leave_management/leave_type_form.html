@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}{% if instance %}Edit{% else %}Add{% endif %} Leave Type{% endblock %}
+{% block page_title %}{% if instance %}Edit{% else %}Add{% endif %} Leave Type{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="stat-card">
+      <h5 class="fw-bold mb-4"><i class="bi bi-tags me-2 text-primary"></i>Leave Type Details</h5>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+          {% if field.help_text %}<div class="text-muted small">{{ field.help_text }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-save me-1"></i>Save
+          </button>
+          <a href="{% url 'leave_management:leave_types' %}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

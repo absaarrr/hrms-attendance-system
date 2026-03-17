@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Documents{% endblock %}
+{% block page_title %}Documents{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="fw-bold mb-0">Documents</h5>
+        <p class="text-muted small mb-0">{{ documents|length }} document(s)</p>
+    </div>
+    {% if user.is_superuser or user.profile.role == 'admin' %}
+    <a href="{% url 'documents:upload' %}" class="btn btn-primary">
+        <i class="bi bi-upload me-1"></i>Upload Document
+    </a>
+    {% endif %}
+</div>
+
+{% if role == 'admin' and employees %}
+<!-- Filter by employee -->
+<div class="stat-card mb-4">
+    <form method="get" class="d-flex gap-2 align-items-end">
+        <div class="flex-fill">
+            <label class="form-label small fw-semibold">Filter by Employee</label>
+            <select name="employee" class="form-select">
+                <option value="">All Employees</option>
+                {% for emp in employees %}
+                <option value="{{ emp.pk }}" {% if emp_filter == emp.pk|stringformat:"i" %}selected{% endif %}>
+                    {{ emp.get_full_name }} ({{ emp.employee_id }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{% url 'documents:list' %}" class="btn btn-outline-secondary">Clear</a>
+    </form>
+</div>
+{% endif %}
+
+<div class="row g-3">
+    {% for doc in documents %}
+    <div class="col-md-4 col-lg-3">
+        <div class="stat-card h-100">
+            <!-- File type icon -->
+            <div class="text-center mb-3">
+                <div class="icon mx-auto" style="width:60px;height:60px;font-size:2rem;
+                    background:{% if doc.is_pdf %}#fee2e2{% elif doc.is_image %}#dcfce7{% else %}#dbeafe{% endif %};
+                    color:{% if doc.is_pdf %}#dc2626{% elif doc.is_image %}#16a34a{% else %}#2563eb{% endif %};">
+                    {% if doc.is_pdf %}<i class="bi bi-file-pdf-fill"></i>
+                    {% elif doc.is_image %}<i class="bi bi-image-fill"></i>
+                    {% else %}<i class="bi bi-file-earmark-fill"></i>{% endif %}
+                </div>
+            </div>
+            <div class="fw-bold text-center mb-1">{{ doc.title|truncatechars:30 }}</div>
+            <div class="text-center mb-2">
+                <span class="badge bg-secondary-subtle text-secondary small">{{ doc.get_document_type_display }}</span>
+                {% if doc.is_verified %}
+                <span class="badge bg-success-subtle text-success small"><i class="bi bi-check me-1"></i>Verified</span>
+                {% endif %}
+            </div>
+            {% if role == 'admin' %}
+            <small class="text-muted d-block text-center mb-1">{{ doc.employee.get_full_name }}</small>
+            {% endif %}
+            <small class="text-muted d-block text-center mb-3">{{ doc.uploaded_at|date:"d M Y" }}</small>
+
+            <div class="d-flex gap-1">
+                <a href="{% url 'documents:detail' doc.pk %}" class="btn btn-sm btn-outline-primary flex-fill">
+                    <i class="bi bi-eye me-1"></i>View
+                </a>
+                <a href="{{ doc.file.url }}" download class="btn btn-sm btn-outline-secondary" title="Download">
+                    <i class="bi bi-download"></i>
+                </a>
+                {% if user.is_superuser or user.profile.role == 'admin' %}
+                <a href="{% url 'documents:delete' doc.pk %}" class="btn btn-sm btn-outline-danger" title="Delete">
+                    <i class="bi bi-trash"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-folder2-open display-4 d-block mb-3"></i>
+            <h5>No documents found</h5>
+            {% if user.is_superuser or user.profile.role == 'admin' %}
+            <a href="{% url 'documents:upload' %}" class="btn btn-primary mt-2">Upload First Document</a>
+            {% else %}
+            <p>No documents have been uploaded for you yet. Contact your admin.</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

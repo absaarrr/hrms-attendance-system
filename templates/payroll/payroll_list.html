@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Payroll{% endblock %}
+{% block page_title %}Payroll Records{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h5 class="fw-bold mb-0">Payroll Management</h5>
+  <a href="{% url 'payroll:create' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-circle me-1"></i>Add Payroll Record
+  </a>
+</div>
+
+<!-- Summary -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card text-center">
+      <div class="stat-value">{{ summary.count|default:0 }}</div>
+      <div class="stat-label">Records</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card text-center">
+      <div class="stat-value">₹{{ summary.total_gross|default:0|floatformat:0 }}</div>
+      <div class="stat-label">Total Gross</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card text-center">
+      <div class="stat-value text-success">₹{{ summary.total_net|default:0|floatformat:0 }}</div>
+      <div class="stat-label">Total Net</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="stat-card mb-3 py-2">
+  <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+    {{ form.month }} {{ form.year }}
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    <a href="{% url 'payroll:list' %}" class="btn btn-outline-secondary btn-sm">Clear</a>
+  </form>
+</div>
+
+<div class="stat-card p-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr class="table-header-row">
+          <th>Employee</th><th>Period</th><th>Department</th>
+          <th class="text-end">Basic</th><th class="text-end">Gross</th>
+          <th class="text-end">Deductions</th><th class="text-end text-success">Net</th>
+          <th>Status</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rec in records %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ rec.employee.get_full_name }}</div>
+            <div class="text-muted small">{{ rec.employee.employee_id }}</div>
+          </td>
+          <td>{{ rec.get_month_display }} {{ rec.year }}</td>
+          <td class="text-muted small">{{ rec.employee.department }}</td>
+          <td class="text-end">₹{{ rec.basic_salary|floatformat:0 }}</td>
+          <td class="text-end">₹{{ rec.gross_salary|floatformat:0 }}</td>
+          <td class="text-end text-danger">₹{{ rec.total_deductions|floatformat:0 }}</td>
+          <td class="text-end fw-bold text-success">₹{{ rec.net_salary|floatformat:0 }}</td>
+          <td>
+            {% if rec.status == 'paid' %}
+            <span class="badge bg-success">Paid</span>
+            {% elif rec.status == 'generated' %}
+            <span class="badge bg-primary">Generated</span>
+            {% else %}
+            <span class="badge bg-secondary">Draft</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex gap-1">
+              <a href="{% url 'payroll:slip' rec.pk %}" class="btn btn-sm btn-outline-primary" title="View Slip">
+                <i class="bi bi-file-earmark-text"></i>
+              </a>
+              <a href="{% url 'payroll:edit' rec.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit">
+                <i class="bi bi-pencil"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center py-5 text-muted">
+          <i class="bi bi-cash-stack" style="font-size:2rem;"></i>
+          <p class="mt-2">No payroll records found. <a href="{% url 'payroll:create' %}">Create one.</a></p>
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

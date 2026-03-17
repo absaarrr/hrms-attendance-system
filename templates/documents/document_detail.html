@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}{{ document.title }}{% endblock %}
+{% block page_title %}Document Detail{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="fw-bold mb-0">{{ document.title }}</h5>
+            <a href="{% url 'documents:list' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>Back
+            </a>
+        </div>
+
+        <div class="stat-card mb-4">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Employee</div>
+                        <div class="fw-semibold">{{ document.employee.get_full_name }}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Document Type</div>
+                        <div class="fw-semibold">{{ document.get_document_type_display }}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Uploaded By</div>
+                        <div class="fw-semibold">{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username|default:"—" }}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Upload Date</div>
+                        <div class="fw-semibold">{{ document.uploaded_at|date:"d M Y H:i" }}</div>
+                    </div>
+                </div>
+                {% if document.description %}
+                <div class="col-12">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Description</div>
+                        <div>{{ document.description }}</div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- File Preview -->
+            <div class="mt-4">
+                {% if document.is_image %}
+                <div class="text-center">
+                    <img src="{{ document.file.url }}" class="img-fluid rounded" style="max-height:400px;" alt="{{ document.title }}">
+                </div>
+                {% elif document.is_pdf %}
+                <div class="text-center mb-3">
+                    <i class="bi bi-file-pdf-fill text-danger" style="font-size:4rem;"></i>
+                    <p class="text-muted mt-2">PDF Document - click below to view/download</p>
+                </div>
+                {% else %}
+                <div class="text-center mb-3">
+                    <i class="bi bi-file-earmark-fill text-primary" style="font-size:4rem;"></i>
+                    <p class="text-muted mt-2">{{ document.get_file_extension }} file</p>
+                </div>
+                {% endif %}
+
+                <div class="d-flex gap-2 justify-content-center mt-3">
+                    <a href="{{ document.file.url }}" target="_blank" class="btn btn-primary px-4">
+                        <i class="bi bi-eye me-2"></i>View File
+                    </a>
+                    <a href="{{ document.file.url }}" download class="btn btn-outline-secondary px-4">
+                        <i class="bi bi-download me-2"></i>Download
+                    </a>
+                    {% if role == 'admin' or user.is_superuser %}
+                    <a href="{% url 'documents:delete' document.pk %}" class="btn btn-outline-danger px-4">
+                        <i class="bi bi-trash me-2"></i>Delete
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

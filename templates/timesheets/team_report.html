@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Team Timesheet{% endblock %}
+{% block page_title %}Team Timesheet{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="fw-bold mb-0">Team Timesheet Overview</h5>
+        <p class="text-muted small mb-0">Week of {{ week_start|date:"M d" }} — {{ today|date:"M d, Y" }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'timesheets:report' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-bar-chart-line me-1"></i>Full Report
+        </a>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="card-header">
+        <i class="bi bi-people me-2"></i>Team Members — This Week
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Department</th>
+                    <th>Week Hours</th>
+                    <th>Tasks</th>
+                    <th>Completed</th>
+                    <th>Today</th>
+                    <th>Completion Rate</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in members %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ m.employee.get_full_name }}</div>
+                        <div class="text-muted" style="font-size:0.72rem;">{{ m.employee.role }}</div>
+                    </td>
+                    <td class="text-muted small">{{ m.employee.department|default:"—" }}</td>
+                    <td>
+                        <span class="fw-bold text-primary">{{ m.week_hours }}</span>
+                        <span class="text-muted small">h</span>
+                    </td>
+                    <td>{{ m.week_tasks }}</td>
+                    <td class="text-success fw-semibold">{{ m.week_done }}</td>
+                    <td>
+                        {% if m.today_count > 0 %}
+                        <span class="badge" style="background:#dcfce7;color:#166534;font-size:0.72rem;">
+                            {{ m.today_count }} logged
+                        </span>
+                        {% else %}
+                        <span class="badge" style="background:#f1f5f9;color:#94a3b8;font-size:0.72rem;">
+                            None yet
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td style="min-width:100px;">
+                        {% if m.week_tasks > 0 %}
+                        {% widthratio m.week_done m.week_tasks 100 as rate %}
+                        <div style="height:5px;background:#e2e8f0;border-radius:3px;">
+                            <div style="height:5px;background:#16a34a;border-radius:3px;width:{{ rate }}%;"></div>
+                        </div>
+                        <span style="font-size:0.68rem;color:#64748b;">{{ rate }}%</span>
+                        {% else %}
+                        <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'timesheets:report' %}?employee_id={{ m.employee.pk }}"
+                           class="btn btn-sm btn-outline-secondary" style="padding:3px 8px;font-size:0.72rem;">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" class="text-center text-muted py-4">No team members found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,424 @@
+{% extends 'base.html' %}
+{% block title %}SQL Console{% endblock %}
+{% block page_title %}Admin SQL Console{% endblock %}
+
+{% block content %}
+<style>
+    .sql-editor-wrap {
+        position: relative;
+    }
+    #sql-query-input {
+        background: #1e1e2e;
+        color: #cdd6f4;
+        border: 1px solid #313244;
+        border-radius: 8px;
+        font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Courier New', monospace;
+        font-size: 0.9rem;
+        line-height: 1.6;
+        resize: vertical;
+        tab-size: 2;
+        padding: 14px 16px;
+        transition: border-color 0.2s;
+    }
+    #sql-query-input:focus {
+        background: #1e1e2e;
+        color: #cdd6f4;
+        border-color: #89b4fa;
+        box-shadow: 0 0 0 3px rgba(137,180,250,0.15);
+        outline: none;
+    }
+    .result-table thead th {
+        background: #1e293b;
+        color: #94a3b8;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        white-space: nowrap;
+        padding: 10px 14px;
+        border: none;
+    }
+    .result-table tbody td {
+        font-size: 0.82rem;
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        padding: 8px 14px;
+        max-width: 320px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        border-bottom: 1px solid #f1f5f9;
+        color: #334155;
+    }
+    .result-table tbody tr:hover td { background: #f8fafc; }
+    .result-table tbody tr:nth-child(even) td { background: #f9fafb; }
+    .result-table tbody tr:nth-child(even):hover td { background: #f1f5f9; }
+
+    .history-query {
+        font-family: monospace;
+        font-size: 0.78rem;
+        cursor: pointer;
+        padding: 6px 10px;
+        border-radius: 4px;
+        display: block;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        transition: all 0.15s;
+        margin-bottom: 6px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .history-query:hover {
+        background: #e0f2fe;
+        border-color: #7dd3fc;
+        color: #0369a1;
+    }
+    .history-query.failed {
+        background: #fff1f2;
+        border-color: #fecdd3;
+        color: #be123c;
+    }
+    .table-badge { font-size: 0.72rem; cursor: pointer; }
+    .table-badge:hover { background:#2563eb!important; color:#fff!important; }
+    .console-card {
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        overflow: hidden;
+    }
+    .console-header {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        color: #e2e8f0;
+        padding: 14px 20px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .dot { width:12px; height:12px; border-radius:50%; display:inline-block; }
+    .dot-red { background:#ef4444; }
+    .dot-yellow { background:#f59e0b; }
+    .dot-green { background:#22c55e; }
+    .kbd-hint {
+        font-size:0.72rem;
+        color:#94a3b8;
+        background:#334155;
+        border-radius:4px;
+        padding:2px 6px;
+        font-family:monospace;
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge bg-danger">Admin Only</span>
+            <span class="badge bg-secondary">READ-ONLY · SELECT only</span>
+        </div>
+        <p class="text-muted small mb-0">Execute read-only SQL queries against the HRMS database. All queries are logged.</p>
+    </div>
+    <a href="{% url 'sql_console:history' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-clock-history me-1"></i>Full History
+    </a>
+</div>
+
+<div class="row g-4">
+    <!-- Left: Console -->
+    <div class="col-lg-8">
+
+        <!-- Editor card -->
+        <div class="console-card mb-4">
+            <div class="console-header">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="ms-2 fw-semibold" style="font-family:monospace;font-size:0.9rem;">SQL Console</span>
+                <span class="ms-auto kbd-hint">Ctrl+Enter to run</span>
+            </div>
+            <div class="p-3" style="background:#1e1e2e;">
+                <form method="post" id="sql-form">
+                    {% csrf_token %}
+                    <div class="sql-editor-wrap mb-3">
+                        {{ form.query }}
+                    </div>
+                    <div class="d-flex gap-2 align-items-center">
+                        <button type="submit" class="btn btn-primary px-4" id="run-btn">
+                            <i class="bi bi-play-fill me-1"></i>Run Query
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="clear-btn">
+                            <i class="bi bi-x-circle me-1"></i>Clear
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="format-btn">
+                            <i class="bi bi-text-indent-left me-1"></i>Format
+                        </button>
+                        {% if query_executed %}
+                        <span class="ms-auto text-muted small">
+                            {% if execution_time %}
+                            <i class="bi bi-stopwatch me-1"></i>{{ execution_time }}ms
+                            {% endif %}
+                        </span>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Blocked keywords warning -->
+        <div class="alert alert-warning py-2 small mb-4">
+            <i class="bi bi-shield-lock me-2"></i>
+            <strong>Blocked:</strong> DELETE · UPDATE · INSERT · DROP · ALTER · TRUNCATE · CREATE · EXEC · PRAGMA · multi-statement queries
+        </div>
+
+        <!-- Results -->
+        {% if query_executed %}
+        <div class="stat-card p-0 overflow-hidden">
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom"
+                 style="background:{% if error %}#fff1f2{% else %}#f0fdf4{% endif %}">
+                <div class="d-flex align-items-center gap-2">
+                    {% if error %}
+                    <i class="bi bi-x-circle-fill text-danger"></i>
+                    <span class="fw-semibold text-danger">Query Failed</span>
+                    {% else %}
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                    <span class="fw-semibold text-success">
+                        {{ row_count }} row{{ row_count|pluralize }} returned
+                        {% if was_truncated %}
+                        <span class="badge bg-warning text-dark ms-1">Truncated at {{ max_rows }}</span>
+                        {% endif %}
+                    </span>
+                    {% endif %}
+                </div>
+                {% if not error and columns %}
+                <button class="btn btn-sm btn-outline-secondary" id="copy-csv-btn" title="Copy as CSV">
+                    <i class="bi bi-clipboard me-1"></i>CSV
+                </button>
+                {% endif %}
+            </div>
+
+            <!-- Query that was run -->
+            <div class="px-4 py-2" style="background:#1e1e2e;">
+                <code style="color:#a6e3a1;font-size:0.78rem;">{{ query_executed }}</code>
+            </div>
+
+            {% if error %}
+            <div class="px-4 py-3">
+                <div class="alert alert-danger mb-0 font-monospace small">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error }}
+                </div>
+            </div>
+            {% elif columns %}
+            <div class="table-responsive" style="max-height:480px;overflow-y:auto;">
+                <table class="table result-table mb-0" id="result-table">
+                    <thead style="position:sticky;top:0;z-index:10;">
+                        <tr>
+                            <th style="background:#1e293b;color:#64748b;">#</th>
+                            {% for col in columns %}
+                            <th>{{ col }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                        <tr>
+                            <td style="color:#94a3b8;font-size:0.75rem;">{{ forloop.counter }}</td>
+                            {% for cell in row %}
+                            <td title="{{ cell }}">{{ cell|default:"NULL" }}</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="px-4 py-4 text-center text-muted">
+                <i class="bi bi-table display-6 d-block mb-2 opacity-25"></i>
+                Query returned no rows.
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right: Sidebar -->
+    <div class="col-lg-4">
+
+        <!-- Database Tables -->
+        <div class="stat-card mb-4">
+            <h6 class="fw-bold mb-3 d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-database me-2 text-primary"></i>Database Tables</span>
+                <small class="text-muted fw-normal">{{ available_tables|length }} tables</small>
+            </h6>
+            <input type="text" class="form-control form-control-sm mb-2" id="table-search"
+                   placeholder="Filter tables..." autocomplete="off">
+            <div id="table-list" style="max-height:220px;overflow-y:auto;">
+                {% for table in available_tables %}
+                <span class="badge bg-light text-dark border table-badge me-1 mb-1"
+                      onclick="insertTable('{{ table }}')"
+                      title="Click to insert into query">
+                    {{ table }}
+                </span>
+                {% empty %}
+                <p class="text-muted small">No tables found.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Quick queries -->
+        <div class="stat-card mb-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-lightning me-2 text-warning"></i>Quick Queries</h6>
+            {% for label, sql in quick_queries %}
+            <button class="btn btn-outline-secondary btn-sm w-100 text-start mb-1 font-monospace"
+                    style="font-size:0.78rem;"
+                    onclick="setQuery(`{{ sql }}`)">
+                {{ label }}
+            </button>
+            {% endfor %}
+            <div class="mt-2">
+                <button class="btn btn-outline-secondary btn-sm w-100 text-start mb-1 font-monospace"
+                        style="font-size:0.78rem;"
+                        onclick="setQuery('SELECT * FROM employees_employee LIMIT 20;')">
+                    All Employees (20)
+                </button>
+                <button class="btn btn-outline-secondary btn-sm w-100 text-start mb-1 font-monospace"
+                        style="font-size:0.78rem;"
+                        onclick="setQuery('SELECT * FROM employees_department ORDER BY name;')">
+                    All Departments
+                </button>
+                <button class="btn btn-outline-secondary btn-sm w-100 text-start mb-1 font-monospace"
+                        style="font-size:0.78rem;"
+                        onclick="setQuery('SELECT * FROM attendance_attendance ORDER BY date DESC LIMIT 50;')">
+                    Recent Attendance
+                </button>
+                <button class="btn btn-outline-secondary btn-sm w-100 text-start mb-1 font-monospace"
+                        style="font-size:0.78rem;"
+                        onclick="setQuery('SELECT name, sql FROM sqlite_master WHERE type=\'table\' ORDER BY name;')">
+                    Show All Tables
+                </button>
+                <button class="btn btn-outline-secondary btn-sm w-100 text-start mb-1 font-monospace"
+                        style="font-size:0.78rem;"
+                        onclick="setQuery('SELECT u.username, u.email, u.date_joined FROM auth_user u ORDER BY u.date_joined DESC;')">
+                    All Users
+                </button>
+                <button class="btn btn-outline-secondary btn-sm w-100 text-start mb-1 font-monospace"
+                        style="font-size:0.78rem;"
+                        onclick="setQuery('SELECT sql FROM sqlite_master WHERE type=\'table\' AND name=\'\';')">
+                    Table Schema
+                </button>
+            </div>
+        </div>
+
+        <!-- Recent History -->
+        <div class="stat-card">
+            <h6 class="fw-bold mb-3 d-flex justify-content-between">
+                <span><i class="bi bi-clock-history me-2 text-primary"></i>Recent Queries</span>
+                <a href="{% url 'sql_console:history' %}" class="small text-primary text-decoration-none">All</a>
+            </h6>
+            {% for log in query_history %}
+            <div onclick="setQuery(`{{ log.query_text|escapejs }}`)"
+                 class="history-query {% if not log.success %}failed{% endif %}"
+                 title="{{ log.query_text }}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge {% if log.success %}bg-success{% else %}bg-danger{% endif %} rounded-pill" style="font-size:0.65rem;">
+                        {% if log.success %}✓ {{ log.row_count }} rows{% else %}✗ Error{% endif %}
+                    </span>
+                    <span style="font-size:0.68rem;color:#94a3b8;">{{ log.executed_at|date:"H:i:s" }}</span>
+                </div>
+                {{ log.query_text|truncatechars:60 }}
+            </div>
+            {% empty %}
+            <p class="text-muted small">No queries yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+const textarea = document.getElementById('sql-query-input');
+
+// Ctrl+Enter to submit
+textarea.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('sql-form').submit();
+    }
+    // Tab key inserts spaces
+    if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = this.selectionStart;
+        const end = this.selectionEnd;
+        this.value = this.value.substring(0, start) + '  ' + this.value.substring(end);
+        this.selectionStart = this.selectionEnd = start + 2;
+    }
+});
+
+// Clear button
+document.getElementById('clear-btn').addEventListener('click', function() {
+    textarea.value = '';
+    textarea.focus();
+});
+
+// Simple formatter: uppercase keywords
+const SQL_KEYWORDS = ['SELECT','FROM','WHERE','JOIN','LEFT','RIGHT','INNER','OUTER',
+    'ON','GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','AS','AND','OR','NOT',
+    'IN','IS','NULL','DISTINCT','COUNT','SUM','AVG','MIN','MAX','CASE','WHEN',
+    'THEN','ELSE','END','UNION','WITH'];
+
+document.getElementById('format-btn').addEventListener('click', function() {
+    let q = textarea.value;
+    SQL_KEYWORDS.forEach(kw => {
+        const re = new RegExp('\\b' + kw + '\\b', 'gi');
+        q = q.replace(re, kw);
+    });
+    textarea.value = q;
+    textarea.focus();
+});
+
+function setQuery(sql) {
+    textarea.value = sql;
+    textarea.focus();
+    textarea.scrollTop = 0;
+    // Scroll page to editor
+    textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function insertTable(tableName) {
+    const pos = textarea.selectionStart;
+    const val = textarea.value;
+    const before = val.substring(0, pos);
+    const after = val.substring(pos);
+    textarea.value = before + tableName + after;
+    textarea.selectionStart = textarea.selectionEnd = pos + tableName.length;
+    textarea.focus();
+}
+
+// Table search filter
+document.getElementById('table-search').addEventListener('input', function() {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('.table-badge').forEach(badge => {
+        badge.style.display = badge.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+});
+
+// Copy as CSV
+const csvBtn = document.getElementById('copy-csv-btn');
+if (csvBtn) {
+    csvBtn.addEventListener('click', function() {
+        const table = document.getElementById('result-table');
+        if (!table) return;
+        const rows = Array.from(table.querySelectorAll('tr'));
+        const csv = rows.map(row =>
+            Array.from(row.querySelectorAll('th,td'))
+                .slice(1)  // skip # column
+                .map(cell => '"' + cell.textContent.trim().replace(/"/g, '""') + '"')
+                .join(',')
+        ).join('\n');
+        navigator.clipboard.writeText(csv).then(() => {
+            csvBtn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied!';
+            setTimeout(() => { csvBtn.innerHTML = '<i class="bi bi-clipboard me-1"></i>CSV'; }, 2000);
+        });
+    });
+}
+
+// Auto-focus textarea on load
+textarea.focus();
+</script>
+{% endblock %}

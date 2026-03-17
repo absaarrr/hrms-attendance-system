@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+{% block title %}{{ task.ticket_number }}{% endblock %}
+{% block page_title %}Task Detail{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <code class="fs-6 text-primary">{{ task.ticket_number }}</code>
+            {% include 'tasks/_state_badge.html' with state=task.state %}
+            {% if task.is_overdue %}<span class="badge bg-danger">Overdue</span>{% endif %}
+        </div>
+        <h4 class="fw-bold mb-0">{{ task.title }}</h4>
+        <small class="text-muted">
+            Opened by <strong>{{ task.owner.get_full_name|default:task.owner.username }}</strong>
+            &bull; {{ task.created_at|date:"d M Y H:i" }}
+            &bull; Age: {{ task.age_display }}
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        {% if can_edit %}
+        <a href="{% url 'tasks:edit' task.pk %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-pencil me-1"></i>Edit Task
+        </a>
+        {% endif %}
+        <a href="{% url 'tasks:list' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Back
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left: Description + Comments -->
+    <div class="col-lg-8">
+        <!-- Description -->
+        <div class="stat-card mb-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-card-text me-2 text-primary"></i>Description</h6>
+            <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;white-space:pre-wrap;line-height:1.7;">{{ task.description }}</div>
+        </div>
+
+        <!-- Comments -->
+        <div class="stat-card mb-4">
+            <h6 class="fw-bold mb-3">
+                <i class="bi bi-chat-dots me-2 text-primary"></i>
+                Comments <span class="badge bg-secondary ms-1">{{ comments|length }}</span>
+            </h6>
+
+            {% for comment in comments %}
+            <div class="d-flex gap-3 mb-3 pb-3 border-bottom">
+                <div class="user-avatar flex-shrink-0" style="width:34px;height:34px;font-size:0.75rem;">
+                    {{ comment.author.first_name.0|default:comment.author.username.0|upper }}
+                </div>
+                <div class="flex-fill">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong class="small">{{ comment.author.get_full_name|default:comment.author.username }}</strong>
+                        <small class="text-muted">{{ comment.created_at|date:"d M Y H:i" }}</small>
+                    </div>
+                    <div style="white-space:pre-wrap;font-size:0.9rem;">{{ comment.content }}</div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted small">No comments yet. Be the first to comment.</p>
+            {% endfor %}
+
+            <!-- Add comment form -->
+            <form method="post" class="mt-3">
+                {% csrf_token %}
+                <div class="d-flex gap-2">
+                    <div class="user-avatar flex-shrink-0" style="width:34px;height:34px;font-size:0.75rem;">
+                        {{ request.user.first_name.0|default:request.user.username.0|upper }}
+                    </div>
+                    <div class="flex-fill">
+                        {{ comment_form.content }}
+                        <button type="submit" class="btn btn-sm btn-primary mt-2">
+                            <i class="bi bi-send me-1"></i>Post Comment
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- History -->
+        {% if history %}
+        <div class="stat-card">
+            <h6 class="fw-bold mb-3"><i class="bi bi-clock-history me-2 text-primary"></i>Change History</h6>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light">
+                        <tr><th>Field</th><th>From</th><th>To</th><th>Changed By</th><th>Date</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for h in history %}
+                        <tr>
+                            <td><code class="small">{{ h.field_name }}</code></td>
+                            <td><small class="text-muted">{{ h.old_value|default:"—" }}</small></td>
+                            <td><small class="fw-semibold">{{ h.new_value|default:"—" }}</small></td>
+                            <td><small>{{ h.changed_by.get_full_name|default:h.changed_by.username|default:"—" }}</small></td>
+                            <td><small class="text-muted">{{ h.changed_at|date:"d M Y H:i" }}</small></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right: Meta info -->
+    <div class="col-lg-4">
+        <div class="stat-card mb-3">
+            <h6 class="fw-bold mb-3 text-primary border-bottom pb-2">Task Info</h6>
+
+            <div class="mb-3">
+                <div class="text-muted small mb-1">Type</div>
+                {% if task.task_type %}
+                <span class="badge bg-secondary">{{ task.task_type.name }}</span>
+                {% else %}<span class="text-muted">—</span>{% endif %}
+            </div>
+            <div class="mb-3">
+                <div class="text-muted small mb-1">Priority</div>
+                {% include 'tasks/_priority_badge.html' with priority=task.priority %}
+            </div>
+            <div class="mb-3">
+                <div class="text-muted small mb-1">Severity</div>
+                {% include 'tasks/_severity_badge.html' with severity=task.severity %}
+            </div>
+            <div class="mb-3">
+                <div class="text-muted small mb-1">State</div>
+                {% include 'tasks/_state_badge.html' with state=task.state %}
+            </div>
+            <div class="mb-3">
+                <div class="text-muted small mb-1">Owner</div>
+                <div class="d-flex align-items-center gap-2">
+                    <div class="user-avatar" style="width:28px;height:28px;font-size:0.65rem;">
+                        {{ task.owner.first_name.0|default:task.owner.username.0|upper }}
+                    </div>
+                    <span class="small fw-semibold">{{ task.owner.get_full_name|default:task.owner.username }}</span>
+                </div>
+            </div>
+            <div class="mb-3">
+                <div class="text-muted small mb-1">Assigned To</div>
+                {% if task.assigned_to %}
+                <div class="d-flex align-items-center gap-2">
+                    <div class="user-avatar" style="width:28px;height:28px;font-size:0.65rem;">
+                        {{ task.assigned_to.first_name.0|default:task.assigned_to.username.0|upper }}
+                    </div>
+                    <span class="small fw-semibold">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</span>
+                </div>
+                {% else %}<span class="text-muted small">Unassigned</span>{% endif %}
+            </div>
+            <div class="mb-3">
+                <div class="text-muted small mb-1">Due Date</div>
+                <span class="small {% if task.is_overdue %}text-danger fw-bold{% endif %}">
+                    {{ task.due_date|date:"d M Y"|default:"Not set" }}
+                    {% if task.is_overdue %}<i class="bi bi-exclamation-triangle-fill ms-1"></i>{% endif %}
+                </span>
+            </div>
+            <div class="mb-3">
+                <div class="text-muted small mb-1">Created</div>
+                <span class="small">{{ task.created_at|date:"d M Y H:i" }}</span>
+            </div>
+            <div class="mb-0">
+                <div class="text-muted small mb-1">Last Updated</div>
+                <span class="small">{{ task.updated_at|date:"d M Y H:i" }}</span>
+            </div>
+        </div>
+
+        {% if can_edit %}
+        <div class="d-grid gap-2">
+            <a href="{% url 'tasks:edit' task.pk %}" class="btn btn-primary">
+                <i class="bi bi-pencil me-1"></i>Edit Task
+            </a>
+            <a href="{% url 'tasks:delete' task.pk %}" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-trash me-1"></i>Delete Task
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

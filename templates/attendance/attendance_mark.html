@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+{% block title %}Mark Attendance{% endblock %}
+{% block page_title %}Mark Attendance{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Quick Clock In/Out -->
+    <div class="col-lg-5">
+        <div class="stat-card h-100">
+            <h6 class="fw-bold mb-4"><i class="bi bi-clock me-2 text-primary"></i>Quick Clock In / Out</h6>
+
+            <!-- Live Clock -->
+            <div class="text-center mb-4">
+                <div id="live-clock" style="font-size:3rem;font-weight:700;color:#1e293b;font-variant-numeric:tabular-nums;"></div>
+                <div class="text-muted" id="live-date"></div>
+            </div>
+
+            {% if existing %}
+            <!-- Status for today -->
+            <div class="text-center mb-4">
+                <span class="badge px-4 py-2 rounded-pill fs-6
+                    {% if existing.status == 'present' or existing.status == 'approved' %}bg-success
+                    {% elif existing.status == 'pending' %}bg-warning text-dark
+                    {% elif existing.status == 'absent' %}bg-danger
+                    {% elif existing.status == 'leave' %}bg-info
+                    {% else %}bg-secondary{% endif %}">
+                    {{ existing.get_status_display }}
+                </span>
+            </div>
+            {% if existing.login_time %}
+            <div class="alert alert-success py-2 text-center">
+                <i class="bi bi-check-circle me-2"></i>
+                Login marked at <strong>{{ existing.login_time|time:"H:i" }}</strong>
+            </div>
+            {% endif %}
+            {% if existing.logout_time %}
+            <div class="alert alert-danger py-2 text-center">
+                <i class="bi bi-door-open me-2"></i>
+                Logout marked at <strong>{{ existing.logout_time|time:"H:i" }}</strong>
+            </div>
+            {% endif %}
+            {% if existing.working_hours %}
+            <div class="text-center mb-3">
+                <span class="text-muted small">Working Hours Today: </span>
+                <strong>{{ existing.working_hours }}h</strong>
+            </div>
+            {% endif %}
+            {% endif %}
+
+            <!-- Clock In/Out buttons -->
+            <div class="d-flex gap-3">
+                {% if not existing or not existing.login_time %}
+                <form method="post" class="flex-fill">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="login">
+                    <button type="submit" class="btn btn-success w-100 py-3">
+                        <i class="bi bi-door-closed-fill me-2"></i>Clock In
+                    </button>
+                </form>
+                {% endif %}
+
+                {% if existing and existing.login_time and not existing.logout_time %}
+                <form method="post" class="flex-fill">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="logout">
+                    <button type="submit" class="btn btn-danger w-100 py-3">
+                        <i class="bi bi-door-open-fill me-2"></i>Clock Out
+                    </button>
+                </form>
+                {% endif %}
+
+                {% if existing and existing.logout_time %}
+                <div class="text-center w-100 text-muted py-2">
+                    <i class="bi bi-check-circle-fill text-success me-2"></i>
+                    Day complete! Working: {{ existing.working_hours }}h
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Manual Attendance Entry -->
+    <div class="col-lg-7">
+        <div class="stat-card">
+            <h6 class="fw-bold mb-4"><i class="bi bi-calendar-plus me-2 text-primary"></i>Manual Attendance Entry</h6>
+            <p class="text-muted small mb-4">Submit attendance for a specific date or request leave.</p>
+
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="submit">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Date *</label>
+                        {{ form.date }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Status *</label>
+                        {{ form.status }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Login Time</label>
+                        {{ form.login_time }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Logout Time</label>
+                        {{ form.logout_time }}
+                    </div>
+                    <div class="col-md-6" id="leave-type-field">
+                        <label class="form-label small fw-semibold">Leave Type</label>
+                        {{ form.leave_type }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Notes</label>
+                        {{ form.notes }}
+                    </div>
+                </div>
+                {% if form.errors %}
+                <div class="alert alert-danger mt-3">{{ form.errors }}</div>
+                {% endif %}
+                <button type="submit" class="btn btn-primary mt-3 px-4">
+                    <i class="bi bi-send me-1"></i>Submit Attendance
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Legend -->
+<div class="stat-card mt-4">
+    <h6 class="fw-bold mb-3">Attendance Status Guide</h6>
+    <div class="d-flex flex-wrap gap-3">
+        <span><span class="badge bg-success me-1">Present</span> Attended work</span>
+        <span><span class="badge bg-warning text-dark me-1">Pending</span> Waiting for approval</span>
+        <span><span class="badge bg-success me-1">Approved</span> Supervisor approved</span>
+        <span><span class="badge bg-danger me-1">Absent</span> Did not attend</span>
+        <span><span class="badge bg-info me-1">Leave</span> On approved leave</span>
+        <span><span class="badge bg-secondary me-1">Rejected</span> Attendance rejected</span>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+// Live clock
+function updateClock() {
+    const now = new Date();
+    document.getElementById('live-clock').textContent =
+        now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    document.getElementById('live-date').textContent =
+        now.toLocaleDateString('en-US', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// Show/hide leave type
+const statusSelect = document.getElementById('id_status');
+const leaveTypeField = document.getElementById('leave-type-field');
+if (statusSelect) {
+    statusSelect.addEventListener('change', function() {
+        leaveTypeField.style.display = this.value === 'leave' ? 'block' : 'none';
+    });
+    leaveTypeField.style.display = statusSelect.value === 'leave' ? 'block' : 'none';
+}
+</script>
+{% endblock %}
+{% endblock %}

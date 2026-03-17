@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Performance Reviews{% endblock %}
+{% block page_title %}Performance Reviews{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h5 class="fw-bold mb-0">Performance Reviews</h5>
+  {% if role in 'admin,supervisor' %}
+  <a href="{% url 'performance_reviews:create' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-circle me-1"></i>Create Review
+  </a>
+  {% endif %}
+</div>
+
+<!-- Filters -->
+<div class="stat-card mb-3 py-2">
+  <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+    {{ form.employee }} {{ form.period_type }}
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    <a href="{% url 'performance_reviews:list' %}" class="btn btn-outline-secondary btn-sm">Clear</a>
+  </form>
+</div>
+
+<div class="stat-card p-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr class="table-header-row">
+          <th>Employee</th><th>Period</th><th>Type</th>
+          <th class="text-center">Tasks Done</th><th class="text-center">Hours</th>
+          <th class="text-center">Attendance</th>
+          <th class="text-center">Rating</th><th class="text-center">Score</th>
+          <th>Published</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rev in reviews %}
+        {% with rev.overall_grade as grade_pair %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ rev.employee.get_full_name }}</div>
+            <div class="text-muted small">{{ rev.employee.department }}</div>
+          </td>
+          <td class="small">{{ rev.period_start|date:"M d" }} – {{ rev.period_end|date:"M d, Y" }}</td>
+          <td><span class="badge bg-secondary">{{ rev.get_period_type_display }}</span></td>
+          <td class="text-center">{{ rev.total_tasks_completed }}/{{ rev.total_tasks_assigned }}</td>
+          <td class="text-center">{{ rev.total_hours_worked }}h</td>
+          <td class="text-center">{{ rev.attendance_score }}%</td>
+          <td class="text-center">{{ rev.supervisor_rating }}/10</td>
+          <td class="text-center">
+            <span class="badge fw-bold px-2" style="background:{{ grade_pair.1 }};color:#fff;font-size:0.85rem;">
+              {{ rev.overall_score }} ({{ grade_pair.0 }})
+            </span>
+          </td>
+          <td>
+            {% if rev.is_published %}
+            <span class="badge bg-success">Published</span>
+            {% else %}
+            <span class="badge bg-secondary">Draft</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex gap-1">
+              <a href="{% url 'performance_reviews:detail' rev.pk %}" class="btn btn-sm btn-outline-primary" title="View">
+                <i class="bi bi-eye"></i>
+              </a>
+              <a href="{% url 'performance_reviews:edit' rev.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit">
+                <i class="bi bi-pencil"></i>
+              </a>
+              <a href="{% url 'performance_reviews:export' rev.pk %}" class="btn btn-sm btn-outline-success" title="Export Excel">
+                <i class="bi bi-file-earmark-excel"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% endwith %}
+        {% empty %}
+        <tr><td colspan="10" class="text-center py-5 text-muted">
+          <i class="bi bi-star" style="font-size:2rem;"></i>
+          <p class="mt-2">No performance reviews yet. <a href="{% url 'performance_reviews:create' %}">Create one.</a></p>
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

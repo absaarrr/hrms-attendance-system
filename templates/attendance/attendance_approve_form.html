@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}Review Attendance{% endblock %}
+{% block page_title %}Review Attendance{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <!-- Employee Info Card -->
+        <div class="stat-card mb-4">
+            <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-person me-2"></i>Attendance Details</h6>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Employee</div>
+                        <div class="fw-semibold">{{ attendance.employee.get_full_name }}</div>
+                        <small class="text-muted">{{ attendance.employee.employee_id }}</small>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Date</div>
+                        <div class="fw-semibold">{{ attendance.date|date:"D, d M Y" }}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Login Time</div>
+                        <div class="fw-semibold text-success">
+                            {{ attendance.login_time|time:"H:i"|default:"Not recorded" }}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Logout Time</div>
+                        <div class="fw-semibold text-danger">
+                            {{ attendance.logout_time|time:"H:i"|default:"Not recorded" }}
+                        </div>
+                    </div>
+                </div>
+                {% if attendance.working_hours %}
+                <div class="col-md-6">
+                    <div class="p-3 rounded-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="text-muted small mb-1">Working Hours</div>
+                        <div class="fw-semibold">{{ attendance.working_hours }}h</div>
+                    </div>
+                </div>
+                {% endif %}
+                {% if attendance.notes %}
+                <div class="col-12">
+                    <div class="p-3 rounded-2" style="background:#fefce8;border:1px solid #fde047;">
+                        <div class="text-muted small mb-1">Employee Notes</div>
+                        <div>{{ attendance.notes }}</div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Approval Form -->
+        <div class="stat-card">
+            <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-check2-circle me-2"></i>Your Decision</h6>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Decision *</label>
+                    {{ form.status }}
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small">Rejection Reason (if rejecting)</label>
+                    {{ form.rejection_reason }}
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-check-lg me-1"></i>Submit Decision
+                    </button>
+                    <a href="{% url 'attendance:approval' %}" class="btn btn-outline-secondary px-4">
+                        Back
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

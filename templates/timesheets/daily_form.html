@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Log Tasks — {{ task_date|date:"M d, Y" }}{% endblock %}
+{% block page_title %}Daily Task Log{% endblock %}
+
+{% block content %}
+<style>
+    .task-card {
+        border: 1px solid #e2e8f0; border-radius: 10px;
+        padding: 16px; background: #fff; margin-bottom: 10px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        transition: box-shadow 0.15s;
+    }
+    .task-card:hover { box-shadow: 0 3px 12px rgba(0,0,0,0.08); }
+    .status-badge {
+        padding: 3px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600;
+    }
+    .progress-bar-custom {
+        height: 6px; border-radius: 3px; background: #e2e8f0;
+    }
+    .progress-fill {
+        height: 6px; border-radius: 3px;
+        background: linear-gradient(90deg, #2563eb, #16a34a);
+    }
+    .range-container { position: relative; }
+    .range-value {
+        position: absolute; right: 0; top: -22px;
+        font-size: 0.78rem; font-weight: 700; color: #2563eb;
+    }
+    .form-wrapper {
+        background: #fff; border-radius: 14px;
+        border: 1px solid #e2e8f0; padding: 24px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .day-hero {
+        background: linear-gradient(135deg, #1e293b, #2563eb);
+        border-radius: 12px; padding: 20px 24px; color: #fff; margin-bottom: 20px;
+    }
+    .wt-icon { font-size: 0.9rem; }
+</style>
+
+<!-- Breadcrumb -->
+<div class="mb-3">
+    <a href="{% url 'timesheets:calendar' %}" class="text-muted text-decoration-none small">
+        <i class="bi bi-calendar3 me-1"></i>Timesheet Calendar
+    </a>
+    <i class="bi bi-chevron-right mx-1 text-muted" style="font-size:0.7rem;"></i>
+    <span class="small fw-semibold">{{ task_date|date:"l, M d Y" }}</span>
+</div>
+
+<div class="row g-4">
+    <!-- Left: existing tasks -->
+    <div class="col-lg-7">
+        <div class="day-hero">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <h5 class="mb-0 fw-bold">{{ task_date|date:"l, F d Y" }}</h5>
+                    <small class="opacity-75">{{ employee.get_full_name }} &middot; {{ employee.department }}</small>
+                </div>
+                <div class="text-end">
+                    <div style="font-size:1.6rem;font-weight:700;">{{ day_total }}h</div>
+                    <small class="opacity-75">Total today</small>
+                </div>
+            </div>
+        </div>
+
+        {% if existing_tasks %}
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="fw-bold mb-0">
+                <i class="bi bi-list-check me-2 text-primary"></i>
+                {{ existing_tasks|length }} Task{{ existing_tasks|length|pluralize }} Logged
+            </h6>
+        </div>
+        {% for task in existing_tasks %}
+        <div class="task-card">
+            <div class="d-flex align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                        <span class="fw-semibold" style="font-size:0.9rem;">{{ task.project_name }}</span>
+                        {% if task.task_id %}
+                        <code style="font-size:0.75rem;background:#f1f5f9;padding:1px 6px;border-radius:4px;">{{ task.task_id }}</code>
+                        {% endif %}
+                        <span class="status-badge" style="background:
+                            {% if task.status == 'completed' %}#dcfce7;color:#166534
+                            {% elif task.status == 'in_progress' %}#dbeafe;color:#1e40af
+                            {% elif task.status == 'blocked' %}#fee2e2;color:#991b1b
+                            {% else %}#f1f5f9;color:#475569{% endif %};">
+                            {{ task.get_status_display }}
+                        </span>
+                        <span class="text-muted" style="font-size:0.75rem;">
+                            <i class="{{ task.work_type_icon }} wt-icon me-1"></i>{{ task.get_work_type_display }}
+                        </span>
+                    </div>
+                    <p class="text-muted mb-2" style="font-size:0.83rem;">{{ task.task_details }}</p>
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="small"><i class="bi bi-clock me-1 text-primary"></i><strong>{{ task.hours_spent }}h</strong></span>
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between" style="font-size:0.7rem;color:#64748b;">
+                                <span>Progress</span><span>{{ task.progress_pct }}%</span>
+                            </div>
+                            <div class="progress-bar-custom">
+                                <div class="progress-fill" style="width:{{ task.progress_pct }}%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex flex-column gap-1">
+                    <a href="{% url 'timesheets:edit' task.pk %}" class="btn btn-sm btn-outline-secondary" style="padding:3px 8px;font-size:0.75rem;">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    <form method="post" action="{% url 'timesheets:delete' task.pk %}"
+                          onsubmit="return confirm('Delete this task entry?')">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:3px 8px;font-size:0.75rem;">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="stat-card text-center py-4 mb-3">
+            <i class="bi bi-inbox text-muted" style="font-size:2rem;"></i>
+            <p class="text-muted mt-2 mb-0 small">No tasks logged yet for this day.<br>Use the form to add your first entry.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right: Add new task form -->
+    <div class="col-lg-5">
+        <div class="form-wrapper">
+            <h6 class="fw-bold mb-4">
+                <i class="bi bi-plus-circle me-2 text-primary"></i>Add Task Entry
+            </h6>
+            <form method="post" id="task-form">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Project Name <span class="text-danger">*</span></label>
+                    {{ form.project_name }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Task ID / Ticket
+                        <span class="text-muted fw-normal">(optional)</span>
+                    </label>
+                    {{ form.task_id }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Task Description <span class="text-danger">*</span></label>
+                    {{ form.task_details }}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold small">Hours Spent <span class="text-danger">*</span></label>
+                        {{ form.hours_spent }}
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold small">Work Type</label>
+                        {{ form.work_type }}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Status</label>
+                    {{ form.status }}
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small d-flex justify-content-between">
+                        Progress
+                        <span id="range-val" class="text-primary fw-bold">0%</span>
+                    </label>
+                    {{ form.progress_pct }}
+                </div>
+
+                {% if form.errors %}
+                <div class="alert alert-danger py-2 small">
+                    {% for field in form %}{% for err in field.errors %}
+                    <div><strong>{{ field.label }}:</strong> {{ err }}</div>
+                    {% endfor %}{% endfor %}
+                </div>
+                {% endif %}
+
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-floppy me-2"></i>Save Task Entry
+                </button>
+            </form>
+        </div>
+
+        <div class="mt-3 text-center">
+            <a href="{% url 'timesheets:calendar' %}" class="text-muted text-decoration-none small">
+                <i class="bi bi-arrow-left me-1"></i>Back to Calendar
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+// Progress range live value
+const rangeInput = document.querySelector('input[name="progress_pct"]');
+const rangeVal   = document.getElementById('range-val');
+if (rangeInput) {
+    rangeInput.style.width = '100%';
+    rangeInput.style.accentColor = '#2563eb';
+    rangeVal.textContent = rangeInput.value + '%';
+    rangeInput.addEventListener('input', () => {
+        rangeVal.textContent = rangeInput.value + '%';
+    });
+}
+</script>
+{% endblock %}

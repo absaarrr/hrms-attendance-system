@@ -1,0 +1,815 @@
+{% extends 'base.html' %}
+{% block title %}AI Assistant{% endblock %}
+{% block page_title %}AI HR Assistant{% endblock %}
+
+{% block content %}
+<style>
+    .chat-layout { display: flex; gap: 20px; height: calc(100vh - 140px); min-height: 500px; }
+    .chat-sidebar { width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
+    .chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+    /* Messages area */
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        background: #f8fafc;
+        border-radius: 12px 12px 0 0;
+        border: 1px solid #e2e8f0;
+        border-bottom: none;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+    }
+    .chat-messages::-webkit-scrollbar { width: 4px; }
+    .chat-messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    /* Message bubbles */
+    .msg-row { display: flex; gap: 10px; align-items: flex-end; }
+    .msg-row.user { flex-direction: row-reverse; }
+    .msg-avatar {
+        width: 32px; height: 32px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 0.8rem; font-weight: 700; flex-shrink: 0;
+    }
+    .msg-avatar.ai { background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; }
+    .msg-avatar.user { background: #e2e8f0; color: #475569; }
+    .msg-bubble {
+        max-width: 75%;
+        padding: 10px 14px;
+        border-radius: 16px;
+        font-size: 0.875rem;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .msg-bubble.ai {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-bottom-left-radius: 4px;
+        color: #1e293b;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .msg-bubble.user {
+        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        color: #fff;
+        border-bottom-right-radius: 4px;
+    }
+    .msg-time { font-size: 0.68rem; color: #94a3b8; margin-top: 3px; padding: 0 4px; }
+
+    /* Typing indicator */
+    .typing-indicator { display: flex; gap: 5px; align-items: center; padding: 8px 12px; }
+    .typing-dot {
+        width: 7px; height: 7px; border-radius: 50%;
+        background: #94a3b8;
+        animation: typingBounce 1.2s ease-in-out infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingBounce {
+        0%, 60%, 100% { transform: translateY(0); }
+        30% { transform: translateY(-6px); }
+    }
+
+    /* Input area */
+    .chat-input-area {
+        display: flex;
+        gap: 10px;
+        padding: 12px 16px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0 0 12px 12px;
+        align-items: flex-end;
+    }
+    #chat-input {
+        flex: 1;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        padding: 8px 16px;
+        font-size: 0.875rem;
+        resize: none;
+        outline: none;
+        max-height: 100px;
+        overflow-y: auto;
+        transition: border-color 0.2s;
+        line-height: 1.5;
+    }
+    #chat-input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+    #send-btn {
+        width: 38px; height: 38px; border-radius: 50%;
+        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        border: none; color: #fff; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+        transition: transform 0.15s, opacity 0.15s;
+    }
+    #send-btn:hover { transform: scale(1.08); }
+    #send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Sidebar elements */
+    .sidebar-chat-list { flex: 1; overflow-y: auto; scrollbar-width: thin; }
+    .session-item {
+        padding: 8px 12px; border-radius: 8px; cursor: pointer;
+        font-size: 0.8rem; color: #475569;
+        border: 1px solid transparent;
+        display: block; text-decoration: none;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        transition: all 0.15s;
+    }
+    .session-item:hover { background: #f1f5f9; color: #1e293b; border-color: #e2e8f0; }
+    .session-item.active { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+
+    /* Suggestion chips */
+    .suggestion-chip {
+        display: inline-block; padding: 5px 12px; border-radius: 16px;
+        background: #fff; border: 1px solid #e2e8f0;
+        font-size: 0.78rem; color: #475569; cursor: pointer;
+        margin: 3px; transition: all 0.15s; text-decoration: none;
+    }
+    .suggestion-chip:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
+
+    /* Download links in messages */
+    .msg-bubble a { color: #3b82f6; text-decoration: underline; }
+    .msg-bubble.user a { color: #bfdbfe; }
+
+    /* Graph preview */
+    .report-graph { max-width: 100%; border-radius: 8px; margin-top: 8px; border: 1px solid #e2e8f0; }
+
+    /* ── Inline form card ── */
+    .form-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        overflow: hidden;
+        font-size: 0.82rem;
+        max-width: 520px;
+    }
+    .form-card-header {
+        background: linear-gradient(135deg, #1e293b, #0f172a);
+        color: #e2e8f0;
+        padding: 10px 16px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+    }
+    .form-card-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .form-card-footer {
+        padding: 10px 16px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        align-items: center;
+    }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .form-group { display: flex; flex-direction: column; gap: 3px; }
+    .form-label-sm { font-size: 0.75rem; font-weight: 600; color: #475569; }
+    .form-label-sm .req { color: #ef4444; }
+    .form-ctrl {
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 0.8rem;
+        outline: none;
+        width: 100%;
+        transition: border-color 0.15s;
+        background: #fff;
+        color: #1e293b;
+    }
+    .form-ctrl:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.1); }
+    .form-ctrl.is-invalid { border-color: #ef4444; }
+    .form-ctrl option { font-size: 0.8rem; }
+    textarea.form-ctrl { resize: vertical; min-height: 52px; }
+    .form-error { font-size: 0.75rem; color: #ef4444; margin-right: auto; }
+
+    /* LLM indicator */
+    .llm-badge { font-size: 0.7rem; }
+
+    /* ── Agent v2: multi-step progress bar ── */
+    .agent-plan-card {
+        background: linear-gradient(135deg, #0f172a, #1e293b);
+        border-radius: 12px;
+        padding: 12px 16px;
+        max-width: 480px;
+        color: #e2e8f0;
+        font-size: 0.8rem;
+        border: 1px solid #334155;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .agent-plan-title {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #7c3aed;
+        margin-bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .agent-step {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 0;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+        animation: stepSlide 0.3s ease forwards;
+        opacity: 0;
+    }
+    @keyframes stepSlide {
+        from { opacity: 0; transform: translateX(-8px); }
+        to   { opacity: 1; transform: translateX(0); }
+    }
+    .agent-step:last-child { border-bottom: none; }
+    .step-num {
+        width: 20px; height: 20px;
+        border-radius: 50%;
+        background: #334155;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 0.65rem; font-weight: 700; color: #94a3b8;
+        flex-shrink: 0;
+    }
+    .step-num.ok   { background: #16a34a; color: #fff; }
+    .step-num.fail { background: #dc2626; color: #fff; }
+    .step-num.run  { background: #2563eb; color: #fff; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+    .step-label { font-size: 0.75rem; color: #cbd5e1; flex: 1; }
+    .step-label.ok   { color: #86efac; }
+    .step-label.fail { color: #fca5a5; }
+
+    /* Agent badge in message header */
+    .agent-badge {
+        display: inline-flex; align-items: center; gap: 4px;
+        font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em;
+        text-transform: uppercase; background: #7c3aed;
+        color: #fff; padding: 2px 7px; border-radius: 10px;
+        margin-bottom: 4px;
+    }
+    .msg-bubble.ai.multi-step {
+        border-left: 3px solid #7c3aed;
+        background: linear-gradient(to right, #faf5ff, #fff);
+    }
+</style>
+
+<!-- Header bar -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;color:#fff;">
+            <i class="bi bi-robot"></i>
+        </div>
+        <div>
+            <div class="fw-bold small">HR Assistant <span class="badge bg-purple text-white ms-1" style="background:#7c3aed;font-size:0.6rem;vertical-align:middle;">Agent v2</span></div>
+            <div class="d-flex align-items-center gap-1">
+                <span class="badge rounded-pill {% if has_llm %}bg-success{% else %}bg-warning text-dark{% endif %} llm-badge">
+                    {% if has_llm %}🟢 LLM Connected{% else %}🟡 Rule-based mode{% endif %}
+                </span>
+                <span class="badge rounded-pill bg-secondary llm-badge">⚡ Multi-step</span>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        {% if role == 'admin' or role == 'supervisor' %}
+        <a href="{% url 'ai_assistant:reports' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-file-earmark-bar-graph me-1"></i>Reports
+        </a>
+        {% endif %}
+        {% if role == 'admin' %}
+        <a href="{% url 'ai_audit:logs' %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-shield-check me-1"></i>AI Audit
+        </a>
+        {% endif %}
+        <a href="{% url 'ai_assistant:new_session' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg me-1"></i>New Chat
+        </a>
+    </div>
+</div>
+
+<div class="chat-layout">
+    <!-- Sidebar: session history -->
+    <div class="chat-sidebar d-none d-lg-flex">
+        <div class="stat-card p-0 overflow-hidden d-flex flex-column h-100">
+            <div class="px-3 py-2 border-bottom bg-light">
+                <small class="fw-semibold text-muted">RECENT CHATS</small>
+            </div>
+            <div class="sidebar-chat-list p-2">
+                {% for s in sessions %}
+                <a href="{% url 'ai_assistant:session' s.pk %}"
+                   class="session-item {% if s.pk == session.pk %}active{% endif %}">
+                    <i class="bi bi-chat-dots me-1"></i>{{ s.title|truncatechars:30 }}
+                </a>
+                {% empty %}
+                <p class="text-muted small p-2">No previous chats.</p>
+                {% endfor %}
+            </div>
+            <!-- Quick suggestions -->
+            <div class="px-3 py-2 border-top bg-light">
+                <small class="fw-semibold text-muted d-block mb-2">QUICK ACTIONS</small>
+                <div>
+                    <span class="suggestion-chip" onclick="setInput('Who is absent today?')">Absent today</span>
+                    <span class="suggestion-chip" onclick="setInput('Show attendance this month')">Attendance</span>
+                    <span class="suggestion-chip" onclick="setInput('List all employees')">Employees</span>
+                    <span class="suggestion-chip" onclick="setInput('Generate attendance report')">Report</span>
+                    <span class="suggestion-chip" onclick="setInput('Show workload distribution')">Workload</span>
+                    {% if role == 'admin' or role == 'supervisor' %}
+                    <span class="suggestion-chip" onclick="setInput('Department statistics')">Dept Stats</span>
+                    <span class="suggestion-chip" onclick="setInput('Search employee Rahul')">🔍 Search</span>
+                    {% endif %}
+                    {% if role == 'admin' %}
+                    <span class="suggestion-chip" onclick="setInput('Send timesheet reminders to all employees')">⏰ Reminders</span>
+                    <span class="suggestion-chip" onclick="setInput('Add 2 interns in Engineering and assign onboarding task')">⚡ Multi-step</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main chat area -->
+    <div class="chat-main">
+        <div class="chat-messages" id="chat-messages">
+            {% if not messages %}
+            <div class="chat-empty">
+                <div style="font-size:3rem;margin-bottom:12px;">🤖</div>
+                <h5 class="fw-bold text-slate-700" style="color:#1e293b;">Hello, {{ request.user.first_name|default:request.user.username }}!</h5>
+                <p class="text-muted small mb-3">I'm your AI HR Assistant — now powered by the <strong>Agent v2</strong> engine with multi-step automation and memory.</p>
+                <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+                    <span class="suggestion-chip" onclick="setInput('Who is absent today?')">🙋 Who is absent today?</span>
+                    <span class="suggestion-chip" onclick="setInput('Show attendance report this month')">📊 Attendance report</span>
+                    <span class="suggestion-chip" onclick="setInput('List all employees in IT')">👥 Employees in IT</span>
+                    <span class="suggestion-chip" onclick="setInput('Show workload distribution')">📋 Workload</span>
+                    {% if role == 'admin' or role == 'supervisor' %}
+                    <span class="suggestion-chip" onclick="setInput('Search employee Rahul')">🔍 Search employees</span>
+                    <span class="suggestion-chip" onclick="setInput('Send timesheet reminders to all employees')">⏰ Timesheet reminders</span>
+                    {% endif %}
+                    {% if role == 'admin' %}
+                    <span class="suggestion-chip" onclick="setInput('Add employee John Doe in Engineering')">➕ Add employee</span>
+                    <span class="suggestion-chip" onclick="setInput('Generate department report')">🏢 Dept report</span>
+                    <span class="suggestion-chip" onclick="setInput('Add 2 interns in IT and assign onboarding task')">⚡ Multi-step: Onboard interns</span>
+                    {% endif %}
+                </div>
+                <div style="background:#f1f5f9;border-radius:10px;padding:10px 14px;font-size:0.75rem;color:#64748b;text-align:left;max-width:480px;">
+                    <strong style="color:#7c3aed;">⚡ New in Agent v2:</strong> Try compound commands like<br>
+                    <em>"Add 3 interns in Engineering under Suraj and assign onboarding tasks"</em><br>
+                    — the agent will plan and execute all steps automatically.
+                </div>
+            </div>
+            {% else %}
+            {% for msg in messages %}
+            <div class="msg-row {{ msg.role }}" data-id="{{ msg.pk }}">
+                <div class="msg-avatar {{ msg.role }}">
+                    {% if msg.role == 'assistant' %}<i class="bi bi-robot"></i>
+                    {% else %}{{ request.user.first_name.0|default:request.user.username.0|upper }}{% endif %}
+                </div>
+                <div>
+                    <div class="msg-bubble {{ msg.role }}" id="bubble-{{ msg.pk }}">{{ msg.content }}</div>
+                    <div class="msg-time {% if msg.role == 'user' %}text-end{% endif %}">{{ msg.created_at|date:"H:i" }}</div>
+                </div>
+            </div>
+            {% endfor %}
+            {% endif %}
+
+            <!-- Typing indicator (hidden by default) -->
+            <div id="typing-row" class="msg-row assistant" style="display:none;">
+                <div class="msg-avatar ai"><i class="bi bi-robot"></i></div>
+                <div class="msg-bubble ai">
+                    <div class="typing-indicator">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input area -->
+        <div class="chat-input-area">
+            <textarea
+                id="chat-input"
+                rows="1"
+                placeholder="Ask me anything about HR... (Enter to send, Shift+Enter for new line)"
+            ></textarea>
+            <button id="send-btn" title="Send message">
+                <i class="bi bi-send-fill" style="font-size:0.9rem;"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+const SESSION_ID = {{ session.pk }};
+const CSRF = '{{ csrf_token }}';
+const messagesEl = document.getElementById('chat-messages');
+const inputEl = document.getElementById('chat-input');
+const sendBtn = document.getElementById('send-btn');
+const typingRow = document.getElementById('typing-row');
+let isWaiting = false;
+
+function scrollBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+scrollBottom();
+
+inputEl.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+});
+inputEl.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+sendBtn.addEventListener('click', sendMessage);
+
+function setInput(text) {
+    inputEl.value = text;
+    inputEl.focus();
+    inputEl.dispatchEvent(new Event('input'));
+}
+
+function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text || isWaiting) return;
+    appendBubble('user', text);
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    isWaiting = true;
+    sendBtn.disabled = true;
+
+    // Show thinking indicator — enhanced for agent
+    typingRow.style.display = 'flex';
+    const typingText = typingRow.querySelector('.typing-text');
+    if (typingText) typingText.textContent = 'Agent is thinking…';
+    scrollBottom();
+
+    fetch("{% url 'ai_assistant:send' %}", {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+        body: JSON.stringify({message: text, session_id: SESSION_ID}),
+    })
+    .then(r => r.json())
+    .then(data => {
+        typingRow.style.display = 'none';
+        if (typingText) typingText.textContent = 'Thinking…';
+        isWaiting = false;
+        sendBtn.disabled = false;
+
+        if (data.form_type) {
+            // Render the intro message first
+            appendBubble('assistant', data.message);
+            // Then render the interactive form card
+            appendFormCard(data.form_type, data.data?.prefilled || {});
+        } else if (data.is_multi_step) {
+            // Multi-step agent response — render with plan card
+            appendAgentResponse(data);
+        } else {
+            appendBubble('assistant', data.message, data.data);
+        }
+        scrollBottom();
+        inputEl.focus();
+    })
+    .catch(() => {
+        typingRow.style.display = 'none';
+        isWaiting = false;
+        sendBtn.disabled = false;
+        appendBubble('assistant', '⚠️ Connection error. Please try again.');
+        scrollBottom();
+    });
+}
+
+// ── Agent multi-step response renderer ──────────────────────────────────────
+
+function appendAgentResponse(data) {
+    const emptyState = messagesEl.querySelector('.chat-empty');
+    if (emptyState) emptyState.remove();
+
+    const row = document.createElement('div');
+    row.className = 'msg-row assistant';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar ai';
+    avatar.innerHTML = '<i class="bi bi-robot"></i>';
+
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = 'max-width:75%;display:flex;flex-direction:column;gap:6px;';
+
+    // Agent badge
+    const badge = document.createElement('div');
+    badge.className = 'agent-badge';
+    badge.innerHTML = '<i class="bi bi-cpu-fill"></i> Agent Execution';
+
+    // Steps card
+    const planCard = document.createElement('div');
+    planCard.className = 'agent-plan-card';
+    const stepsOk = data.steps_ok || 0;
+    const stepsRun = data.steps_run || 1;
+    planCard.innerHTML = `
+        <div class="agent-plan-title">
+            <i class="bi bi-diagram-3-fill"></i>
+            ${stepsOk}/${stepsRun} steps completed
+        </div>
+        <div style="background:#1e3a5f;border-radius:4px;height:4px;margin-bottom:10px;">
+            <div style="background:#7c3aed;height:4px;border-radius:4px;width:${Math.round(stepsOk/stepsRun*100)}%;transition:width 0.5s;"></div>
+        </div>
+    `;
+
+    // Main bubble with result
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble ai multi-step';
+    bubble.innerHTML = formatMessage(data.message);
+
+    const timeEl = document.createElement('div');
+    timeEl.className = 'msg-time';
+    const now = new Date();
+    timeEl.textContent = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+
+    wrapper.appendChild(badge);
+    wrapper.appendChild(planCard);
+    wrapper.appendChild(bubble);
+    wrapper.appendChild(timeEl);
+    row.appendChild(avatar);
+    row.appendChild(wrapper);
+    messagesEl.insertBefore(row, typingRow);
+}
+
+// ── Form card rendering ──────────────────────────────────────────────────────
+
+async function appendFormCard(formType, prefilled) {
+    const emptyState = messagesEl.querySelector('.chat-empty');
+    if (emptyState) emptyState.remove();
+
+    const row = document.createElement('div');
+    row.className = 'msg-row assistant';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar ai';
+    avatar.innerHTML = '<i class="bi bi-robot"></i>';
+
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = 'max-width:520px;width:100%;';
+
+    const card = document.createElement('div');
+    card.className = 'form-card';
+    card.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div> Loading options…</div>';
+
+    const timeEl = document.createElement('div');
+    timeEl.className = 'msg-time';
+    const now = new Date();
+    timeEl.textContent = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+
+    wrapper.appendChild(card);
+    wrapper.appendChild(timeEl);
+    row.appendChild(avatar);
+    row.appendChild(wrapper);
+    messagesEl.insertBefore(row, typingRow);
+    scrollBottom();
+
+    // Fetch live options from server
+    const optType = formType === 'create_task' ? 'task' : 'employee';
+    const opts = await fetch(`{% url 'ai_assistant:form_options' %}?type=${optType}`)
+        .then(r => r.json()).catch(() => ({}));
+
+    if (formType === 'create_task') {
+        card.innerHTML = buildTaskForm(opts, prefilled);
+    } else if (formType === 'create_employee') {
+        card.innerHTML = buildEmployeeForm(opts, prefilled);
+    }
+
+    // Bind submit
+    card.querySelector('.form-submit-btn')?.addEventListener('click', () => submitFormCard(card, formType));
+    card.querySelector('.form-cancel-btn')?.addEventListener('click', () => {
+        row.remove();
+        appendBubble('assistant', '↩️ Form cancelled. How else can I help?');
+        scrollBottom();
+    });
+
+    scrollBottom();
+}
+
+function buildTaskForm(opts, pre) {
+    const typeOptions = (opts.task_types || []).map(t =>
+        `<option value="${t.id}" ${pre.task_type == t.id ? 'selected' : ''}>${t.name}</option>`).join('');
+    const priorityOptions = (opts.priorities || []).map(p =>
+        `<option value="${p.id}" ${pre.priority == p.id ? 'selected' : ''}>${p.name}</option>`).join('');
+    const severityOptions = (opts.severities || []).map(s =>
+        `<option value="${s.id}" ${pre.severity == s.id ? 'selected' : ''}>${s.name}</option>`).join('');
+    const stateOptions = (opts.states || []).map(s =>
+        `<option value="${s.id}" ${pre.state == s.id ? 'selected' : ''}>${s.name}</option>`).join('');
+    const userOptions = '<option value="">— Unassigned —</option>' + (opts.users || []).map(u => {
+        const sel = pre.assigned_to && u.name.toLowerCase().includes((pre.assigned_to || '').toLowerCase()) ? 'selected' : '';
+        return `<option value="${u.id}" ${sel}>${u.name}</option>`;
+    }).join('');
+
+    return `
+    <div class="form-card-header">
+        <i class="bi bi-ticket-perforated me-2"></i>Create Task
+        <span class="badge bg-danger-subtle text-danger ms-2" style="font-size:0.65rem;">Required *</span>
+    </div>
+    <div class="form-card-body">
+        <div class="form-row-2">
+            <div class="form-group">
+                <label class="form-label-sm">Title <span class="req">*</span></label>
+                <input type="text" class="form-ctrl" name="title" value="${pre.title || ''}" placeholder="e.g. SIT Testing" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label-sm">Due Date</label>
+                <input type="date" class="form-ctrl" name="due_date" value="${pre.due_date || ''}">
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label-sm">Description <span class="req">*</span></label>
+            <textarea class="form-ctrl" name="description" rows="2" placeholder="Describe the task...">${pre.description || ''}</textarea>
+        </div>
+        <div class="form-row-3">
+            <div class="form-group">
+                <label class="form-label-sm">Type <span class="req">*</span></label>
+                <select class="form-ctrl" name="task_type">${typeOptions}</select>
+            </div>
+            <div class="form-group">
+                <label class="form-label-sm">Priority <span class="req">*</span></label>
+                <select class="form-ctrl" name="priority">${priorityOptions}</select>
+            </div>
+            <div class="form-group">
+                <label class="form-label-sm">Severity <span class="req">*</span></label>
+                <select class="form-ctrl" name="severity">${severityOptions}</select>
+            </div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group">
+                <label class="form-label-sm">State <span class="req">*</span></label>
+                <select class="form-ctrl" name="state">${stateOptions}</select>
+            </div>
+            <div class="form-group">
+                <label class="form-label-sm">Assign To</label>
+                <select class="form-ctrl" name="assigned_to">${userOptions}</select>
+            </div>
+        </div>
+    </div>
+    <div class="form-card-footer">
+        <button class="btn btn-sm btn-outline-secondary form-cancel-btn">Cancel</button>
+        <button class="btn btn-sm btn-primary form-submit-btn">
+            <i class="bi bi-check2-circle me-1"></i>Create Task
+        </button>
+    </div>`;
+}
+
+function buildEmployeeForm(opts, pre) {
+    const deptOptions = '<option value="">— Select Department —</option>' +
+        (opts.departments || []).map(d =>
+            `<option value="${d.id}" ${pre.department == d.id || (pre.department && d.name.toLowerCase().includes((pre.department||'').toLowerCase())) ? 'selected' : ''}>${d.name}</option>`
+        ).join('');
+
+    return `
+    <div class="form-card-header">
+        <i class="bi bi-person-plus me-2"></i>Add Employee
+        <span class="badge bg-danger-subtle text-danger ms-2" style="font-size:0.65rem;">Required *</span>
+    </div>
+    <div class="form-card-body">
+        <div class="form-row-2">
+            <div class="form-group">
+                <label class="form-label-sm">First Name <span class="req">*</span></label>
+                <input type="text" class="form-ctrl" name="first_name" value="${pre.first_name || ''}" placeholder="First name" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label-sm">Last Name <span class="req">*</span></label>
+                <input type="text" class="form-ctrl" name="last_name" value="${pre.last_name || ''}" placeholder="Last name" required>
+            </div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group">
+                <label class="form-label-sm">Department <span class="req">*</span></label>
+                <select class="form-ctrl" name="department">${deptOptions}</select>
+            </div>
+            <div class="form-group">
+                <label class="form-label-sm">Date of Joining</label>
+                <input type="date" class="form-ctrl" name="date_of_joining">
+            </div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group">
+                <label class="form-label-sm">Role / Title</label>
+                <input type="text" class="form-ctrl" name="role" placeholder="e.g. Software Engineer">
+            </div>
+            <div class="form-group">
+                <label class="form-label-sm">Phone</label>
+                <input type="text" class="form-ctrl" name="phone" placeholder="+91 9876543210">
+            </div>
+        </div>
+    </div>
+    <div class="form-card-footer">
+        <button class="btn btn-sm btn-outline-secondary form-cancel-btn">Cancel</button>
+        <button class="btn btn-sm btn-success form-submit-btn">
+            <i class="bi bi-person-check me-1"></i>Add Employee
+        </button>
+    </div>`;
+}
+
+function submitFormCard(card, formType) {
+    // Collect all named inputs/selects/textareas
+    const data = {};
+    card.querySelectorAll('[name]').forEach(el => {
+        if (el.value.trim()) data[el.name] = el.value.trim();
+    });
+
+    // Validate required fields
+    const required = card.querySelectorAll('[required]');
+    let valid = true;
+    required.forEach(el => {
+        el.classList.remove('is-invalid');
+        if (!el.value.trim()) {
+            el.classList.add('is-invalid');
+            valid = false;
+        }
+    });
+    if (!valid) {
+        const err = card.querySelector('.form-error') || document.createElement('div');
+        err.className = 'form-error';
+        err.textContent = '⚠️ Please fill in all required fields.';
+        card.querySelector('.form-card-footer').prepend(err);
+        return;
+    }
+
+    const submitBtn = card.querySelector('.form-submit-btn');
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Submitting…';
+
+    fetch("{% url 'ai_assistant:submit_form' %}", {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+        body: JSON.stringify({form_type: formType, session_id: SESSION_ID, data}),
+    })
+    .then(r => r.json())
+    .then(result => {
+        // Replace form card with success/error bubble
+        const row = card.closest('.msg-row');
+        appendBubble('assistant', result.message);
+        row.remove();
+        scrollBottom();
+    })
+    .catch(() => {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Submit';
+        appendBubble('assistant', '⚠️ Submission failed. Please try again.');
+        scrollBottom();
+    });
+}
+
+// ── General bubble append ────────────────────────────────────────────────────
+
+function appendBubble(role, content, data) {
+    const emptyState = messagesEl.querySelector('.chat-empty');
+    if (emptyState) emptyState.remove();
+
+    const now = new Date();
+    const timeStr = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+
+    const row = document.createElement('div');
+    row.className = `msg-row ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = `msg-avatar ${role === 'assistant' ? 'ai' : 'user'}`;
+    avatar.innerHTML = role === 'assistant' ? '<i class="bi bi-robot"></i>'
+        : '{{ request.user.first_name.0|default:request.user.username.0|upper }}';
+
+    const bubble = document.createElement('div');
+    bubble.className = `msg-bubble ${role}`;
+    bubble.innerHTML = renderMarkdown(content);
+
+    if (data?.graph_url) {
+        const img = document.createElement('img');
+        img.src = data.graph_url;
+        img.className = 'report-graph';
+        img.alt = 'Report Chart';
+        bubble.appendChild(img);
+    }
+
+    const timeEl = document.createElement('div');
+    timeEl.className = `msg-time ${role === 'user' ? 'text-end' : ''}`;
+    timeEl.textContent = timeStr;
+
+    const wrapper = document.createElement('div');
+    wrapper.appendChild(bubble);
+    wrapper.appendChild(timeEl);
+    row.appendChild(avatar);
+    row.appendChild(wrapper);
+    messagesEl.insertBefore(row, typingRow);
+}
+
+function renderMarkdown(text) {
+    if (!text) return '';
+    let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/`([^`]+)`/g, '<code style="background:#f1f5f9;padding:1px 5px;border-radius:3px;font-size:0.82em">$1</code>');
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener">$1 <i class="bi bi-box-arrow-up-right" style="font-size:0.7em"></i></a>');
+    html = html.replace(/^• (.+)$/gm, '<div style="padding-left:8px;">• $1</div>');
+    html = html.replace(/\n/g, '<br>');
+    return html;
+}
+
+document.querySelectorAll('.msg-bubble').forEach(bubble => {
+    bubble.innerHTML = renderMarkdown(bubble.textContent);
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Leave Dashboard{% endblock %}
+{% block page_title %}Leave Management{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="fw-bold mb-0">My Leave Dashboard</h4>
+    <p class="text-muted mb-0">{{ today|date:"F Y" }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'leave_management:apply' %}" class="btn btn-primary">
+      <i class="bi bi-plus-circle me-1"></i> Apply for Leave
+    </a>
+    {% if role in 'admin,supervisor' %}
+    <a href="{% url 'leave_management:requests_list' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-list-check me-1"></i> All Requests
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="stat-card text-center">
+      <div style="font-size:2rem;color:#2563eb;" class="mb-1"><i class="bi bi-calendar-week"></i></div>
+      <div class="stat-value">{{ allocations|length }}</div>
+      <div class="stat-label">Leave Types Allocated</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card text-center">
+      <div style="font-size:2rem;color:#f59e0b;" class="mb-1"><i class="bi bi-hourglass-split"></i></div>
+      <div class="stat-value">{{ pending_count }}</div>
+      <div class="stat-label">Pending Requests</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card text-center">
+      <div style="font-size:2rem;color:#16a34a;" class="mb-1"><i class="bi bi-check-circle"></i></div>
+      <div class="stat-value">{{ approved_count }}</div>
+      <div class="stat-label">Approved ({{ year }})</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card text-center">
+      <div style="font-size:2rem;color:#7c3aed;" class="mb-1"><i class="bi bi-person-check"></i></div>
+      <div class="stat-value">{{ employee.get_full_name }}</div>
+      <div class="stat-label">{{ employee.role }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Leave Balance Table -->
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="stat-card">
+      <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-line me-2 text-primary"></i>Leave Balance — {{ year }}</h6>
+      {% if allocations %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr class="table-header-row">
+              <th>Leave Type</th>
+              <th class="text-center">Allocated</th>
+              <th class="text-center">Used</th>
+              <th class="text-center">Remaining</th>
+              <th>Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for alloc in allocations %}
+            <tr>
+              <td>
+                <span class="badge rounded-pill" style="background:{{ alloc.leave_type.color }};color:#fff;">
+                  {{ alloc.leave_type.name }}
+                </span>
+                {% if not alloc.leave_type.is_paid %}
+                <small class="text-muted ms-1">Unpaid</small>
+                {% endif %}
+              </td>
+              <td class="text-center fw-semibold">{{ alloc.allocated_days }}</td>
+              <td class="text-center text-danger">{{ alloc.used_days }}</td>
+              <td class="text-center fw-bold
+                {% if alloc.remaining_days <= 0 %}text-danger{% elif alloc.remaining_days <= 2 %}text-warning{% else %}text-success{% endif %}">
+                {{ alloc.remaining_days }}
+              </td>
+              <td style="min-width:100px;">
+                {% if alloc.allocated_days > 0 %}
+                {% widthratio alloc.used_days alloc.allocated_days 100 as used_pct %}
+                <div class="progress" style="height:8px;">
+                  <div class="progress-bar {% if used_pct >= 100 %}bg-danger{% elif used_pct >= 80 %}bg-warning{% else %}bg-success{% endif %}"
+                       style="width:{% if used_pct > 100 %}100{% else %}{{ used_pct }}{% endif %}%;"></div>
+                </div>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted">
+        <i class="bi bi-calendar-x" style="font-size:2.5rem;"></i>
+        <p class="mt-2">No leave allocations for {{ year }}.</p>
+        {% if role == 'admin' %}
+        <a href="{% url 'leave_management:bulk_allocate' %}" class="btn btn-sm btn-primary">Bulk Allocate</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recent Requests -->
+  <div class="col-lg-5">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>My Recent Requests</h6>
+        <a href="{% url 'leave_management:my_leaves' %}" class="btn btn-sm btn-outline-primary">View All</a>
+      </div>
+      {% if my_requests %}
+      <div class="d-flex flex-column gap-2">
+        {% for req in my_requests %}
+        <div class="p-3 rounded-3 border" style="border-left:4px solid {{ req.status_color }} !important;">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <span class="fw-semibold">{{ req.leave_type.name }}</span>
+              <div class="text-muted small">{{ req.start_date }} → {{ req.end_date }}
+                <span class="badge bg-secondary ms-1">{{ req.total_days }}d</span>
+              </div>
+            </div>
+            <span class="badge rounded-pill" style="background:{{ req.status_color }};color:#fff;">
+              {{ req.get_status_display }}
+            </span>
+          </div>
+          {% if req.status == 'pending' %}
+          <form method="post" action="{% url 'leave_management:cancel' req.pk %}" class="mt-2">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-danger"
+                    onclick="return confirm('Cancel this request?')">Cancel</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-3 text-muted">No leave requests yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Pending Approvals (Supervisor/Admin) -->
+{% if pending_approvals %}
+<div class="stat-card mt-4">
+  <h6 class="fw-bold mb-3">
+    <i class="bi bi-person-check me-2 text-warning"></i>
+    Pending Approvals
+    <span class="badge bg-warning text-dark ms-2">{{ pending_approvals|length }}</span>
+  </h6>
+  <div class="table-responsive">
+    <table class="table align-middle table-hover">
+      <thead>
+        <tr class="table-header-row">
+          <th>Employee</th><th>Leave Type</th><th>Duration</th><th>Reason</th><th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in pending_approvals %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ req.employee.get_full_name }}</div>
+            <div class="text-muted small">{{ req.employee.department }}</div>
+          </td>
+          <td>
+            <span class="badge rounded-pill" style="background:{{ req.leave_type.color }};color:#fff;">
+              {{ req.leave_type.name }}
+            </span>
+          </td>
+          <td>
+            {{ req.start_date }}<br>
+            <small class="text-muted">to {{ req.end_date }} ({{ req.total_days }}d)</small>
+          </td>
+          <td class="text-muted small">{{ req.reason|default:"—"|truncatechars:40 }}</td>
+          <td>
+            <a href="{% url 'leave_management:review' req.pk %}" class="btn btn-sm btn-primary">
+              <i class="bi bi-check2-square me-1"></i>Review
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Admin Tools -->
+{% if role == 'admin' %}
+<div class="row g-3 mt-2">
+  <div class="col-12">
+    <div class="stat-card">
+      <h6 class="fw-bold mb-3"><i class="bi bi-gear me-2 text-secondary"></i>Admin Tools</h6>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'leave_management:leave_types' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-tags me-1"></i>Manage Leave Types
+        </a>
+        <a href="{% url 'leave_management:allocations' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-person-lines-fill me-1"></i>View Allocations
+        </a>
+        <a href="{% url 'leave_management:bulk_allocate' %}" class="btn btn-outline-success btn-sm">
+          <i class="bi bi-people me-1"></i>Bulk Allocate
+        </a>
+        <a href="{% url 'leave_management:allocation_add' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>Individual Allocation
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

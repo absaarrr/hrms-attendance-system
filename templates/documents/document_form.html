@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Upload Document{% endblock %}
+{% block page_title %}Upload Document{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="stat-card">
+            <h6 class="fw-bold mb-4"><i class="bi bi-upload me-2 text-primary"></i>Upload Employee Document</h6>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Employee *</label>
+                    {{ form.employee }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Document Type *</label>
+                    {{ form.document_type }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Document Title *</label>
+                    {{ form.title }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">File *</label>
+                    {{ form.file }}
+                    <div class="form-text">Supported: PDF, Images, Word documents, etc.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Description</label>
+                    {{ form.description }}
+                </div>
+                <div class="mb-4">
+                    <div class="form-check">
+                        {{ form.is_verified }}
+                        <label class="form-check-label fw-semibold small">Mark as Verified</label>
+                    </div>
+                </div>
+                {% if form.errors %}
+                <div class="alert alert-danger">{{ form.errors }}</div>
+                {% endif %}
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-success px-4">
+                        <i class="bi bi-upload me-1"></i>Upload Document
+                    </button>
+                    <a href="{% url 'documents:list' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

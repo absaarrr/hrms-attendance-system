@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Attendance Approvals{% endblock %}
+{% block page_title %}Attendance Approvals{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="fw-bold mb-0">Pending Approvals</h5>
+        <p class="text-muted small mb-0">{{ pending_attendances|length }} record(s) pending review</p>
+    </div>
+</div>
+
+{% if pending_attendances %}
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Employee</th>
+                    <th>Department</th>
+                    <th>Date</th>
+                    <th>Login</th>
+                    <th>Logout</th>
+                    <th>Hours</th>
+                    <th>Notes</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for att in pending_attendances %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="user-avatar" style="width:32px;height:32px;font-size:0.7rem;min-width:32px;">
+                                {{ att.employee.first_name.0 }}{{ att.employee.last_name.0 }}
+                            </div>
+                            <div>
+                                <div class="fw-semibold small">{{ att.employee.get_full_name }}</div>
+                                <small class="text-muted">{{ att.employee.employee_id }}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td><small>{{ att.employee.department.name|default:"—" }}</small></td>
+                    <td>{{ att.date|date:"D, d M Y" }}</td>
+                    <td>
+                        {% if att.login_time %}
+                        <span class="text-success fw-semibold">{{ att.login_time|time:"H:i" }}</span>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        {% if att.logout_time %}
+                        <span class="text-danger fw-semibold">{{ att.logout_time|time:"H:i" }}</span>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        {% if att.working_hours %}{{ att.working_hours }}h{% else %}—{% endif %}
+                    </td>
+                    <td><small class="text-muted">{{ att.notes|truncatechars:40|default:"—" }}</small></td>
+                    <td>
+                        <a href="{% url 'attendance:approve' att.pk %}" class="btn btn-sm btn-primary py-0 px-3">
+                            <i class="bi bi-check2 me-1"></i>Review
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="text-center py-5 text-muted">
+    <i class="bi bi-check2-circle display-3 text-success d-block mb-3"></i>
+    <h5>All caught up!</h5>
+    <p>No pending attendance approvals.</p>
+</div>
+{% endif %}
+{% endblock %}

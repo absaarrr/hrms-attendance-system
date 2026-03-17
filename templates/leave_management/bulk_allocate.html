@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Bulk Leave Allocation{% endblock %}
+{% block page_title %}Bulk Leave Allocation{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="stat-card">
+      <h5 class="fw-bold mb-2"><i class="bi bi-people me-2 text-success"></i>Bulk Allocate to All Employees</h5>
+      <p class="text-muted mb-4">
+        This will allocate the specified number of leave days to <strong>all active employees</strong>
+        for the selected leave type and year. Existing allocations will be updated.
+      </p>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <div class="alert alert-warning mt-3 small">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          This action will create or update allocations for all active employees.
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-success px-4">
+            <i class="bi bi-people-fill me-1"></i>Allocate to All
+          </button>
+          <a href="{% url 'leave_management:allocations' %}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

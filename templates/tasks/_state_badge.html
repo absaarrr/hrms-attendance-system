@@ -1,0 +1,12 @@
+{% if state %}
+<span class="badge rounded-pill px-2
+    {% if state.is_closed %}bg-dark
+    {% elif 'progress' in state.name|lower %}bg-warning text-dark
+    {% elif 'waiting' in state.name|lower %}bg-info text-dark
+    {% elif 'resolved' in state.name|lower %}bg-success
+    {% else %}bg-primary{% endif %}">
+    {{ state.name }}
+</span>
+{% else %}
+<span class="badge bg-secondary">No State</span>
+{% endif %}

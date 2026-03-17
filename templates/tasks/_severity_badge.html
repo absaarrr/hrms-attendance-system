@@ -1,0 +1,10 @@
+{% if severity %}
+<span class="badge rounded-pill px-2
+    {% if 'critical' in severity.name|lower %}bg-danger
+    {% elif 'major' in severity.name|lower %}bg-warning text-dark
+    {% else %}bg-secondary{% endif %}">
+    {{ severity.name }}
+</span>
+{% else %}
+<span class="text-muted">—</span>
+{% endif %}

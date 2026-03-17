@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% load hrms_tags %}
+{% block title %}Leave Allocations{% endblock %}
+{% block page_title %}Leave Allocations{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between mb-4">
+  <div class="d-flex align-items-center gap-3">
+    <h5 class="fw-bold mb-0">Allocations — {{ year }}</h5>
+    <a href="?year={{ year|add:'-1' }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-left"></i></a>
+    <a href="?year={{ year|add:'1' }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-right"></i></a>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'leave_management:bulk_allocate' %}" class="btn btn-success btn-sm">
+      <i class="bi bi-people me-1"></i>Bulk Allocate
+    </a>
+    <a href="{% url 'leave_management:allocation_add' %}" class="btn btn-primary btn-sm">
+      <i class="bi bi-plus me-1"></i>Add Individual
+    </a>
+  </div>
+</div>
+
+<div class="stat-card p-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr class="table-header-row">
+          <th>Employee</th><th>Department</th><th>Leave Type</th>
+          <th class="text-center">Allocated</th><th class="text-center">Used</th>
+          <th class="text-center">Remaining</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alloc in allocations %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ alloc.employee.get_full_name }}</div>
+            <div class="text-muted small">{{ alloc.employee.employee_id }}</div>
+          </td>
+          <td class="text-muted small">{{ alloc.employee.department }}</td>
+          <td>
+            <span class="badge rounded-pill" style="background:{{ alloc.leave_type.color }};color:#fff;">
+              {{ alloc.leave_type.name }}
+            </span>
+          </td>
+          <td class="text-center">{{ alloc.allocated_days }}</td>
+          <td class="text-center text-danger">{{ alloc.used_days }}</td>
+          <td class="text-center fw-bold
+            {% if alloc.remaining_days <= 0 %}text-danger{% elif alloc.remaining_days <= 2 %}text-warning{% else %}text-success{% endif %}">
+            {{ alloc.remaining_days }}
+          </td>
+          <td>
+            <a href="{% url 'leave_management:allocation_edit' alloc.pk %}" class="btn btn-sm btn-outline-primary">
+              <i class="bi bi-pencil"></i>
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-5 text-muted">
+          No allocations for {{ year }}.
+          <a href="{% url 'leave_management:bulk_allocate' %}">Bulk allocate now</a>
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

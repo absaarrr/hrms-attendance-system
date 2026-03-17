@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+
+# Django
+db.sqlite3
+*.log
+
+# Environment
+.env
+
+# Static files (optional)
+staticfiles/
+
+# Mac
+.DS_Store
+
+# VS Code
+.vscode/

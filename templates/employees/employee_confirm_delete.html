@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Delete Employee{% endblock %}
+{% block page_title %}Delete Employee{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="stat-card text-center">
+            <div class="display-1 text-danger mb-3"><i class="bi bi-person-x"></i></div>
+            <h4 class="fw-bold">Delete Employee?</h4>
+            <p class="text-muted">Are you sure you want to delete <strong>{{ employee.get_full_name }}</strong>?</p>
+            <p class="text-danger small">This will permanently delete the employee and all associated records.</p>
+            <div class="d-flex gap-2 justify-content-center mt-4">
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger px-4">Yes, Delete</button>
+                </form>
+                <a href="{% url 'employees:employee_list' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

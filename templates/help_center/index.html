@@ -1,0 +1,261 @@
+{% extends 'base.html' %}
+{% block title %}Help Center{% endblock %}
+{% block page_title %}Help Center{% endblock %}
+
+{% block content %}
+<style>
+    .hc-hero {
+        background: linear-gradient(135deg, #1e293b 0%, #2563eb 100%);
+        border-radius: 16px;
+        padding: 48px 40px;
+        color: #fff;
+        margin-bottom: 32px;
+        position: relative;
+        overflow: hidden;
+    }
+    .hc-hero::before {
+        content: '';
+        position: absolute;
+        top: -60px; right: -60px;
+        width: 280px; height: 280px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.04);
+    }
+    .hc-hero::after {
+        content: '';
+        position: absolute;
+        bottom: -80px; right: 80px;
+        width: 200px; height: 200px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.05);
+    }
+    .hc-hero h2 { font-weight: 700; font-size: 1.9rem; margin-bottom: 8px; }
+    .hc-hero p  { opacity: 0.8; font-size: 1rem; margin-bottom: 24px; }
+    .hc-search-wrap { position: relative; max-width: 560px; }
+    .hc-search-wrap input {
+        width: 100%;
+        padding: 14px 50px 14px 20px;
+        border-radius: 10px;
+        border: none;
+        font-size: 0.95rem;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+        outline: none;
+    }
+    .hc-search-wrap input:focus { box-shadow: 0 4px 24px rgba(0,0,0,0.25); }
+    .hc-search-wrap .search-btn {
+        position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+        background: #2563eb; border: none; border-radius: 7px;
+        padding: 8px 14px; color: #fff; cursor: pointer;
+    }
+    .hc-search-wrap .search-btn:hover { background: #1d4ed8; }
+    /* Live search dropdown */
+    #search-dropdown {
+        position: absolute; top: 110%; left: 0; right: 0;
+        background: #fff; border-radius: 10px;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+        z-index: 200; display: none;
+        max-height: 320px; overflow-y: auto;
+    }
+    .search-item {
+        padding: 12px 16px; border-bottom: 1px solid #f1f5f9;
+        cursor: pointer; text-decoration: none; display: block; color: #1e293b;
+    }
+    .search-item:hover { background: #f8fafc; }
+    .search-item .si-title { font-weight: 600; font-size: 0.88rem; }
+    .search-item .si-meta  { font-size: 0.75rem; color: #64748b; margin-top: 2px; }
+    .hc-stats { display: flex; gap: 24px; margin-top: 20px; flex-wrap: wrap; }
+    .hc-stat  { font-size: 0.82rem; opacity: 0.85; }
+    .hc-stat strong { font-size: 1.2rem; font-weight: 700; display: block; }
+
+    /* Category cards */
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+    .cat-card {
+        background: #fff; border-radius: 12px;
+        padding: 22px; cursor: pointer;
+        border: 1px solid #e2e8f0;
+        text-decoration: none; color: inherit;
+        display: flex; flex-direction: column; gap: 10px;
+        transition: all 0.2s;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .cat-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); border-color: #cbd5e1; color: inherit; }
+    .cat-icon {
+        width: 44px; height: 44px; border-radius: 10px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.3rem;
+    }
+    .cat-card h6 { font-weight: 700; font-size: 0.92rem; margin: 0; color: #1e293b; }
+    .cat-card p  { font-size: 0.78rem; color: #64748b; margin: 0; line-height: 1.5; }
+    .cat-card .art-count { font-size: 0.72rem; color: #94a3b8; }
+
+    /* Featured articles */
+    .featured-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+    .feat-card {
+        background: #fff; border-radius: 10px;
+        padding: 18px; border: 1px solid #e2e8f0;
+        text-decoration: none; color: inherit;
+        display: flex; gap: 14px; align-items: flex-start;
+        transition: all 0.2s;
+    }
+    .feat-card:hover { border-color: #2563eb; box-shadow: 0 4px 12px rgba(37,99,235,0.08); color: inherit; }
+    .feat-icon {
+        width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center; font-size: 1rem;
+    }
+    .feat-card h6 { font-size: 0.875rem; font-weight: 600; margin: 0 0 4px; color: #1e293b; }
+    .feat-card p  { font-size: 0.78rem; color: #64748b; margin: 0; line-height: 1.45; }
+    .feat-card .cat-tag { font-size: 0.68rem; color: #94a3b8; margin-top: 6px; }
+
+    /* Search results */
+    .sr-item {
+        background: #fff; border-radius: 10px;
+        padding: 18px 20px; border: 1px solid #e2e8f0;
+        text-decoration: none; color: inherit; display: block;
+        margin-bottom: 10px; transition: all 0.2s;
+    }
+    .sr-item:hover { border-color: #2563eb; box-shadow: 0 2px 8px rgba(37,99,235,0.08); color: inherit; }
+    .sr-item h6 { font-weight: 600; font-size: 0.92rem; margin: 0 0 4px; color: #1e293b; }
+    .sr-item p  { font-size: 0.82rem; color: #64748b; margin: 0; }
+
+    .section-title { font-weight: 700; font-size: 1.05rem; color: #1e293b; margin-bottom: 16px; }
+</style>
+
+<!-- Hero Search -->
+<div class="hc-hero">
+    <h2><i class="bi bi-question-circle me-2"></i>How can we help you?</h2>
+    <p>Search our knowledge base or browse {{ total_articles }} articles across all HRMS modules.</p>
+    <div class="hc-search-wrap">
+        <form method="get" id="search-form">
+            <input type="text" name="q" id="hc-search-input"
+                   value="{{ query }}"
+                   placeholder="Search — e.g. 'add employee', 'mark attendance', 'create task'…"
+                   autocomplete="off">
+            <button type="submit" class="search-btn"><i class="bi bi-search"></i></button>
+        </form>
+        <div id="search-dropdown"></div>
+    </div>
+    <div class="hc-stats">
+        <div class="hc-stat"><strong>{{ total_articles }}</strong>Articles</div>
+        <div class="hc-stat"><strong>{{ categories|length }}</strong>Categories</div>
+        <div class="hc-stat"><strong>{{ featured|length }}</strong>Popular</div>
+    </div>
+</div>
+
+{% if query and search_results %}
+<!-- Search Results -->
+<div class="mb-4">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="section-title mb-0">
+            <i class="bi bi-search me-2 text-primary"></i>
+            {{ search_results|length }} result{{ search_results|length|pluralize }} for "<em>{{ query }}</em>"
+        </div>
+        <a href="{% url 'help_center:index' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-x me-1"></i>Clear
+        </a>
+    </div>
+    {% for article in search_results %}
+    <a href="{% url 'help_center:article' article.slug %}" class="sr-item">
+        <div class="d-flex align-items-start gap-3">
+            <div class="feat-icon mt-1" style="background:{{ article.category.color }}18; color:{{ article.category.color }};">
+                <i class="{{ article.category.icon }}"></i>
+            </div>
+            <div>
+                <h6>{{ article.title }}</h6>
+                <p>{{ article.short_answer }}</p>
+                <span class="cat-tag" style="color:{{ article.category.color }};">
+                    <i class="{{ article.category.icon }} me-1"></i>{{ article.category.name }}
+                </span>
+            </div>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+
+{% elif query and not search_results %}
+<div class="stat-card text-center py-5 mb-4">
+    <i class="bi bi-search text-muted" style="font-size:2.5rem;"></i>
+    <h6 class="mt-3 text-muted">No results found for "<strong>{{ query }}</strong>"</h6>
+    <p class="text-muted small">Try different keywords or browse categories below.</p>
+    <a href="{% url 'help_center:index' %}" class="btn btn-sm btn-outline-primary mt-2">
+        <i class="bi bi-arrow-left me-1"></i>Back to Help Center
+    </a>
+</div>
+{% endif %}
+
+{% if not query %}
+<!-- Categories -->
+<div class="mb-5">
+    <div class="section-title"><i class="bi bi-grid me-2 text-primary"></i>Browse by Category</div>
+    <div class="cat-grid">
+        {% for cat in categories %}
+        <a href="{% url 'help_center:category' cat.slug %}" class="cat-card">
+            <div>
+                <div class="cat-icon" style="background:{{ cat.color }}18; color:{{ cat.color }};">
+                    <i class="{{ cat.icon }}"></i>
+                </div>
+            </div>
+            <div>
+                <h6>{{ cat.name }}</h6>
+                <p>{{ cat.description|truncatechars:75 }}</p>
+                <span class="art-count"><i class="bi bi-file-text me-1"></i>{{ cat.article_count }} article{{ cat.article_count|pluralize }}</span>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if featured and not query %}
+<!-- Popular / Featured Articles -->
+<div class="mb-5">
+    <div class="section-title"><i class="bi bi-star me-2 text-warning"></i>Popular Articles</div>
+    <div class="featured-grid">
+        {% for article in featured %}
+        <a href="{% url 'help_center:article' article.slug %}" class="feat-card">
+            <div class="feat-icon" style="background:{{ article.category.color }}18; color:{{ article.category.color }};">
+                <i class="{{ article.category.icon }}"></i>
+            </div>
+            <div>
+                <h6>{{ article.title }}</h6>
+                <p>{{ article.short_answer|truncatechars:90 }}</p>
+                <div class="cat-tag">
+                    <i class="{{ article.category.icon }} me-1"></i>{{ article.category.name }}
+                    &nbsp;·&nbsp; <i class="bi bi-eye me-1"></i>{{ article.view_count }} views
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<script>
+// Live search dropdown
+const input = document.getElementById('hc-search-input');
+const dropdown = document.getElementById('search-dropdown');
+let debounceTimer;
+
+input.addEventListener('input', function() {
+    clearTimeout(debounceTimer);
+    const q = this.value.trim();
+    if (q.length < 2) { dropdown.style.display = 'none'; return; }
+    debounceTimer = setTimeout(() => {
+        fetch(`{% url 'help_center:search' %}?q=${encodeURIComponent(q)}`)
+            .then(r => r.json())
+            .then(data => {
+                if (!data.results.length) { dropdown.style.display = 'none'; return; }
+                dropdown.innerHTML = data.results.map(r => `
+                    <a class="search-item" href="${r.url}">
+                        <div class="si-title">${r.title}</div>
+                        <div class="si-meta">${r.category} &nbsp;·&nbsp; ${r.short_answer}</div>
+                    </a>`).join('');
+                dropdown.style.display = 'block';
+            });
+    }, 250);
+});
+
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('.hc-search-wrap')) dropdown.style.display = 'none';
+});
+</script>
+{% endblock %}

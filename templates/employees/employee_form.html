@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h5 class="mb-0 fw-bold">{{ title }}</h5>
+        {% if employee %}
+        <p class="text-muted small mb-0">Editing: {{ employee.get_full_name }}</p>
+        {% endif %}
+    </div>
+    <a href="{% url 'employees:employee_list' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back
+    </a>
+</div>
+
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <!-- Personal Information -->
+    <div class="stat-card mb-4">
+        <h6 class="fw-bold mb-3 text-primary border-bottom pb-2">
+            <i class="bi bi-person me-2"></i>Personal Information
+        </h6>
+        <div class="row g-3">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Title</label>
+                {{ form.title }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">First Name *</label>
+                {{ form.first_name }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Last Name *</label>
+                {{ form.last_name }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Employee ID *</label>
+                {{ form.employee_id }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Employee Email *</label>
+                {{ form.employee_email }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Personal Email</label>
+                {{ form.personal_email }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Phone</label>
+                {{ form.phone }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Gender</label>
+                {{ form.gender }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Nationality</label>
+                {{ form.nationality }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Date of Birth</label>
+                {{ form.date_of_birth }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Age</label>
+                {{ form.age }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Blood Group</label>
+                {{ form.blood_group }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Marital Status</label>
+                {{ form.marital_status }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Address</label>
+                {{ form.address }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Photo</label>
+                {{ form.photo }}
+                {% if employee.photo %}
+                <div class="mt-1"><img src="{{ employee.photo.url }}" height="60" class="rounded"></div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Employment Information -->
+    <div class="stat-card mb-4">
+        <h6 class="fw-bold mb-3 text-primary border-bottom pb-2">
+            <i class="bi bi-briefcase me-2"></i>Employment Information
+        </h6>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Company Email</label>
+                {{ form.company_email }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Date of Joining</label>
+                {{ form.date_of_joining }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Department</label>
+                {{ form.department }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Supervisor</label>
+                {{ form.supervisor }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Role</label>
+                {{ form.role }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Business Title</label>
+                {{ form.business_title }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Business Unit</label>
+                {{ form.business_unit }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Location</label>
+                {{ form.location }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Client</label>
+                {{ form.client }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Project</label>
+                {{ form.project }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Probation From</label>
+                {{ form.probation_from_date }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Probation To</label>
+                {{ form.probation_to_date }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">PF Code</label>
+                {{ form.pf_code }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Active Status</label>
+                <div class="form-check mt-2">
+                    {{ form.is_active }}
+                    <label class="form-check-label">Employee is Active</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Identification -->
+    <div class="stat-card mb-4">
+        <h6 class="fw-bold mb-3 text-primary border-bottom pb-2">
+            <i class="bi bi-card-text me-2"></i>Identification
+        </h6>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Aadhar Number</label>
+                {{ form.aadhar_number }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">PAN Number</label>
+                {{ form.pan_number }}
+            </div>
+        </div>
+    </div>
+
+    {% if not employee %}
+    <!-- User Account Creation -->
+    <div class="stat-card mb-4">
+        <h6 class="fw-bold mb-3 text-primary border-bottom pb-2">
+            <i class="bi bi-person-lock me-2"></i>Login Account (Optional)
+        </h6>
+        <div class="form-check mb-3">
+            {{ form.create_user }}
+            <label class="form-check-label fw-semibold">Create a login account for this employee</label>
+        </div>
+        <div id="user-fields" class="row g-3" style="display:none;">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Username</label>
+                {{ form.username }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Password</label>
+                {{ form.password }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Role</label>
+                {{ form.user_role }}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Errors -->
+    {% if form.errors %}
+    <div class="alert alert-danger mb-4">
+        <strong>Please fix the following errors:</strong>
+        {{ form.errors }}
+    </div>
+    {% endif %}
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-check-lg me-1"></i>
+            {% if employee %}Update Employee{% else %}Create Employee{% endif %}
+        </button>
+        <a href="{% url 'employees:employee_list' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+    </div>
+</form>
+
+{% block extra_js %}
+<script>
+const checkbox = document.getElementById('id_create_user');
+const userFields = document.getElementById('user-fields');
+if (checkbox) {
+    checkbox.addEventListener('change', function() {
+        userFields.style.display = this.checked ? 'flex' : 'none';
+    });
+}
+</script>
+{% endblock %}
+{% endblock %}
